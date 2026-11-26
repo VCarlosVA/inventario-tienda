@@ -46,6 +46,13 @@ const configs: any = {
         ],
     },
 };
+
+// Texto opcional: vacío -> null. Así se puede BORRAR un dato ya guardado (el backend acepta null)
+// y no se envía "" (que el backend rechaza en teléfono y correo).
+function textoOpcional(valor: unknown): string | null {
+    const texto = typeof valor === 'string' ? valor.trim() : '';
+    return texto === '' ? null : texto;
+}
 export default function Catalogos({ tipo }: { tipo: Tipo }) {
     const cfg = configs[tipo],
         { usuario } = useAuth(),
@@ -118,7 +125,11 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
     }
     function editar(x: any) {
         ED(x);
-        F({ ...x, categoriaId: String(x.categoriaId), proveedorId: String(x.proveedorId) });
+        F(
+            tipo === 'productos'
+                ? { ...x, categoriaId: String(x.categoriaId), proveedorId: String(x.proveedorId) }
+                : { ...x },
+        );
         M(true);
     }
     async function guardar(e: FormEvent) {
@@ -126,34 +137,31 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         G(true);
         E('');
         try {
-            const d: any =
-                tipo === 'productos'
-                    ? {
-                          codigo: form.codigo,
-                          nombre: form.nombre,
-                          descripcion: form.descripcion || undefined,
-                          categoriaId: Number(form.categoriaId),
-                          proveedorId: Number(form.proveedorId),
-                          precioCompra: Number(form.precioCompra),
-                          precioVenta: Number(form.precioVenta),
-                          stockMinimo: Number(form.stockMinimo || 0),
-                          unidad: form.unidad,
-                      }
-                    : { ...form };
-            if (tipo === 'categorias') {
-                d.nombre = form.nombre;
-                d.descripcion = form.descripcion || undefined;
-                delete d.id;
-            }
-            if (tipo === 'proveedores') {
-                for (const k of ['id', 'creadoEn', 'actualizadoEn', 'eliminadoEn']) delete d[k];
-            }
+            // Se arma el cuerpo con SOLO los campos que acepta el backend. Un campo de más
+            // (id, fechas, etc.) es rechazado con 400 por la validación del servidor.
+            let d: Record<string, unknown>;
             if (tipo === 'productos') {
-                d.categoriaId = Number(d.categoriaId);
-                d.proveedorId = Number(d.proveedorId);
-                d.precioCompra = Number(d.precioCompra);
-                d.precioVenta = Number(d.precioVenta);
-                d.stockMinimo = Number(d.stockMinimo || 0);
+                d = {
+                    codigo: form.codigo,
+                    nombre: form.nombre,
+                    descripcion: textoOpcional(form.descripcion),
+                    categoriaId: Number(form.categoriaId),
+                    proveedorId: Number(form.proveedorId),
+                    precioCompra: Number(form.precioCompra),
+                    precioVenta: Number(form.precioVenta),
+                    stockMinimo: Number(form.stockMinimo || 0),
+                    unidad: form.unidad,
+                };
+            } else if (tipo === 'categorias') {
+                d = { nombre: form.nombre, descripcion: textoOpcional(form.descripcion) };
+            } else {
+                d = {
+                    nombre: form.nombre,
+                    contacto: textoOpcional(form.contacto),
+                    telefono: textoOpcional(form.telefono),
+                    correo: textoOpcional(form.correo),
+                    direccion: textoOpcional(form.direccion),
+                };
             }
             if (edicion) await cfg.api.editar(edicion.id, d);
             else await cfg.api.crear(d);

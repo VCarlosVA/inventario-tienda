@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { hash } from 'bcryptjs';
-import { Not, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { evaluarFortaleza } from '../auth/password-strength';
 import { Rol } from '../usuarios/rol.enum';
 import { Usuario } from '../usuarios/usuario.entity';
@@ -24,6 +24,15 @@ export class GestionUsuariosService {
 
   findAll() {
     return this.repo.find({ order: { nombre: 'ASC' } });
+  }
+
+  // Usuarios con eliminación lógica: sin esto no hay forma de conocer su id para restaurarlos
+  findEliminados() {
+    return this.repo.find({
+      withDeleted: true,
+      where: { eliminadoEn: Not(IsNull()) },
+      order: { eliminadoEn: 'DESC' },
+    });
   }
 
   async findOne(id: number) {

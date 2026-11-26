@@ -98,7 +98,7 @@ export default function Reportes() {
     return (
         <>
             <Encabezado
-                titulo="Reportes PDF"
+                titulo="Reportes en PDF"
                 descripcion="Genera documentos descargables con filtros del inventario y movimientos."
             />
             {error && <div className="alerta error">{error}</div>}

@@ -5,6 +5,11 @@ import { mensajeError } from '../api/cliente';
 import { Boton, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
 import MedidorPassword from '../components/MedidorPassword';
+// El backend deja "bloqueadoHasta" con fecha aunque el bloqueo ya haya terminado
+// (se limpia en el siguiente intento de ingreso). Solo está bloqueado si esa fecha es futura.
+function bloqueadoVigente(u: { bloqueadoHasta?: string | null }): boolean {
+    return !!u.bloqueadoHasta && new Date(u.bloqueadoHasta).getTime() > Date.now();
+}
 export function Usuarios() {
     const [datos, D] = useState<any[]>([]),
         [cargando, C] = useState(true),
@@ -13,11 +18,14 @@ export function Usuarios() {
         [editando, ED] = useState<any>(null),
         [errorModal, setErrorModal] = useState(''),
         [guardando, setGuardando] = useState(false),
+        [verEliminados, setVerEliminados] = useState(false),
         [form, F] = useState<any>({ nombre: '', correo: '', password: '', rol: 'vendedor' });
     async function cargar() {
         C(true);
         try {
-            const r = await adminApi.usuarios();
+            const r = verEliminados
+                ? await adminApi.usuariosEliminados()
+                : await adminApi.usuarios();
             D(r.data);
         } catch (e) {
             E(mensajeError(e));
@@ -27,7 +35,7 @@ export function Usuarios() {
     }
     useEffect(() => {
         void cargar();
-    }, []);
+    }, [verEliminados]);
     async function crear(e: FormEvent) {
         e.preventDefault();
         setErrorModal('');
@@ -71,16 +79,21 @@ export function Usuarios() {
                 titulo="Usuarios"
                 descripcion="Administra las cuentas, roles y estado de acceso."
                 accion={
-                    <Boton
-                        onClick={() => {
-                            setErrorModal('');
-                            ED(null);
-                            F({ nombre: '', correo: '', password: '', rol: 'vendedor' });
-                            M(true);
-                        }}
-                    >
-                        <UserPlus size={17} /> Nuevo usuario
-                    </Boton>
+                    <div className="acciones-encabezado">
+                        <Boton kind="secundario" onClick={() => setVerEliminados((v) => !v)}>
+                            {verEliminados ? 'Ver activos' : 'Ver eliminados'}
+                        </Boton>
+                        <Boton
+                            onClick={() => {
+                                setErrorModal('');
+                                ED(null);
+                                F({ nombre: '', correo: '', password: '', rol: 'vendedor' });
+                                M(true);
+                            }}
+                        >
+                            <UserPlus size={17} /> Nuevo usuario
+                        </Boton>
+                    </div>
                 }
             />
             {error && <div className="alerta error">{error}</div>}
@@ -114,7 +127,7 @@ export function Usuarios() {
                                         <td>
                                             {u.eliminadoEn ? (
                                                 <span className="etiqueta salida">Eliminado</span>
-                                            ) : u.bloqueadoHasta ? (
+                                            ) : bloqueadoVigente(u) ? (
                                                 <span className="etiqueta salida">Bloqueado</span>
                                             ) : (
                                                 <span className="etiqueta entrada">Activo</span>
@@ -122,14 +135,16 @@ export function Usuarios() {
                                         </td>
                                         <td>
                                             <div className="acciones">
-                                                <button
-                                                    className="accion-btn"
-                                                    title="Editar"
-                                                    onClick={() => editar(u)}
-                                                >
-                                                    <Pencil size={16} />
-                                                </button>
-                                                {u.bloqueadoHasta && (
+                                                {!u.eliminadoEn && (
+                                                    <button
+                                                        className="accion-btn"
+                                                        title="Editar"
+                                                        onClick={() => editar(u)}
+                                                    >
+                                                        <Pencil size={16} />
+                                                    </button>
+                                                )}
+                                                {!u.eliminadoEn && bloqueadoVigente(u) && (
                                                     <button
                                                         className="accion-btn verde"
                                                         title="Desbloquear"

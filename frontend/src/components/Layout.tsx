@@ -47,8 +47,8 @@ export default function Layout() {
                         <Boxes size={22} />
                     </div>
                     <div className="marca-texto">
-                        <strong>CV INVENTARIO</strong>
-                        <small>GESTIÓN COMERCIAL</small>
+                        <strong>INVENTARIO</strong>
+                        <small>GESTIÓN DE TIENDITA</small>
                     </div>
                     <button className="icon-btn movil-cerrar" onClick={() => setAbierto(false)}>
                         <X />

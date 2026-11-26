@@ -9,7 +9,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { UsuarioAutenticado } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -31,6 +31,15 @@ export class GestionUsuariosController {
   @Get()
   findAll() {
     return this.service.findAll();
+  }
+
+  // Debe ir antes de ":id" para que "eliminados" no se interprete como un id
+  @Get('eliminados')
+  @ApiOperation({
+    summary: 'Listar usuarios eliminados (para poder restaurarlos)',
+  })
+  findEliminados() {
+    return this.service.findEliminados();
   }
 
   @Get(':id')

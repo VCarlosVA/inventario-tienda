@@ -55,6 +55,7 @@ export const reportesApi = {
 };
 export const adminApi = {
     usuarios: () => cliente.get('/usuarios'),
+    usuariosEliminados: () => cliente.get('/usuarios/eliminados'),
     crearUsuario: (d: unknown) => cliente.post('/usuarios', d),
     editarUsuario: (id: number, d: unknown) => cliente.patch(`/usuarios/${id}`, d),
     eliminarUsuario: (id: number) => cliente.delete(`/usuarios/${id}`),
