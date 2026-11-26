@@ -65,7 +65,7 @@ export class RecuperacionService {
           );
         });
 
-        const enlace = `${this.frontendUrl}/restablecer?token=${token}`;
+        const enlace = `${this.frontendUrl}/restablecer-password?token=${token}`;
         // Sin await: el tiempo de respuesta no revela si la cuenta existe
         void this.mail
           .enviarRecuperacion(usuario.correo, usuario.nombre, enlace, this.minutos)
