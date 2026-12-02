@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pencil, RefreshCw, Trash2, Unlock, UserPlus } from 'lucide-react';
 import { adminApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { Boton, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
 import MedidorPassword from '../components/MedidorPassword';
+import Paginacion from '../components/Paginacion';
 // El backend deja "bloqueadoHasta" con fecha aunque el bloqueo ya haya terminado
 // (se limpia en el siguiente intento de ingreso). Solo está bloqueado si esa fecha es futura.
 function bloqueadoVigente(u: { bloqueadoHasta?: string | null }): boolean {
@@ -259,32 +260,73 @@ export function Usuarios() {
     );
 }
 export function Bitacora() {
-    const [datos, D] = useState<any[]>([]),
-        [cargando, C] = useState(true),
-        [error, E] = useState(''),
-        [evento, V] = useState(''),
-        [desde, SD] = useState(''),
-        [hasta, SH] = useState('');
-    async function cargar() {
-        C(true);
-        try {
-            const r = await adminApi.bitacora({
-                pagina: 1,
-                limite: 100,
-                ...(evento ? { evento } : {}),
-                ...(desde ? { desde: `${desde}T00:00:00-04:00` } : {}),
-                ...(hasta ? { hasta: `${hasta}T23:59:59-04:00` } : {}),
-            });
-            D(r.data.datos || []);
-        } catch (e) {
-            E(mensajeError(e));
-        } finally {
-            C(false);
-        }
-    }
+    const [datos, setDatos] = useState<any[]>([]);
+    const [usuarios, setUsuarios] = useState<any[]>([]);
+    const [cargando, setCargando] = useState(true);
+    const [error, setError] = useState('');
+    const [evento, setEvento] = useState('');
+    const [usuarioId, setUsuarioId] = useState('');
+    const [desde, setDesde] = useState('');
+    const [hasta, setHasta] = useState('');
+    const [pagina, setPagina] = useState(1);
+    const [limite, setLimite] = useState(20);
+    const [total, setTotal] = useState(0);
+    const [paginas, setPaginas] = useState(0);
+    // Cada vez que cambia, se vuelve a pedir la bitácora (botón de actualizar)
+    const [recarga, setRecarga] = useState(0);
+    const ultimaPeticion = useRef(0);
+    const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
+    const hayFiltros = evento !== '' || usuarioId !== '' || desde !== '' || hasta !== '';
+    // Usuarios para el filtro (es una lista corta y sin paginar)
     useEffect(() => {
-        void cargar();
+        adminApi
+            .usuarios()
+            .then((r) => setUsuarios(r.data))
+            .catch(() => setUsuarios([]));
     }, []);
+    // La bitácora se pide al servidor ya filtrada y paginada, nunca completa
+    useEffect(() => {
+        if (rangoInvalido) return;
+        // Si se cambian los filtros rápido, una respuesta vieja no debe pisar a la nueva
+        const peticion = ++ultimaPeticion.current;
+        setCargando(true);
+        setError('');
+        adminApi
+            .bitacora({
+                pagina,
+                limite,
+                evento: evento || undefined,
+                usuarioId: usuarioId || undefined,
+                // Fechas de calendario en hora de Bolivia (UTC-4, sin horario de verano)
+                desde: desde ? `${desde}T00:00:00-04:00` : undefined,
+                hasta: hasta ? `${hasta}T23:59:59.999-04:00` : undefined,
+            })
+            .then((r) => {
+                if (peticion !== ultimaPeticion.current) return;
+                const d = r.data;
+                // Si la página quedó vacía, se retrocede a la última que existe
+                if (d.paginas > 0 && pagina > d.paginas) {
+                    setPagina(d.paginas);
+                    return;
+                }
+                setDatos(d.datos || []);
+                setTotal(d.total ?? 0);
+                setPaginas(d.paginas ?? 0);
+                setCargando(false);
+            })
+            .catch((e) => {
+                if (peticion !== ultimaPeticion.current) return;
+                setError(mensajeError(e));
+                setCargando(false);
+            });
+    }, [pagina, limite, evento, usuarioId, desde, hasta, rangoInvalido, recarga]);
+    function limpiarFiltros() {
+        setEvento('');
+        setUsuarioId('');
+        setDesde('');
+        setHasta('');
+        setPagina(1);
+    }
     return (
         <>
             <Encabezado
@@ -292,32 +334,95 @@ export function Bitacora() {
                 descripcion="Registro de ingresos y salidas de los usuarios."
             />
             <div className="panel tabla-panel">
+                <div className="tabla-toolbar">
+                    <strong>Historial de accesos</strong>
+                    <button
+                        className="icon-btn"
+                        title="Actualizar"
+                        aria-label="Actualizar"
+                        onClick={() => setRecarga((n) => n + 1)}
+                    >
+                        <RefreshCw size={17} />
+                    </button>
+                </div>
                 <div className="filtros">
                     <label>
                         Evento
-                        <select value={evento} onChange={(e) => V(e.target.value)}>
+                        <select
+                            value={evento}
+                            onChange={(e) => {
+                                setEvento(e.target.value);
+                                setPagina(1);
+                            }}
+                        >
                             <option value="">Todos</option>
                             <option value="ingreso">Ingreso</option>
                             <option value="salida">Salida</option>
                         </select>
                     </label>
                     <label>
+                        Usuario
+                        <select
+                            value={usuarioId}
+                            onChange={(e) => {
+                                setUsuarioId(e.target.value);
+                                setPagina(1);
+                            }}
+                        >
+                            <option value="">Todos</option>
+                            {usuarios.map((u) => (
+                                <option key={u.id} value={u.id}>
+                                    {u.nombre}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
                         Desde
-                        <input type="date" value={desde} onChange={(e) => SD(e.target.value)} />
+                        <input
+                            type="date"
+                            value={desde}
+                            max={hasta || undefined}
+                            onChange={(e) => {
+                                setDesde(e.target.value);
+                                setPagina(1);
+                            }}
+                        />
                     </label>
                     <label>
                         Hasta
-                        <input type="date" value={hasta} onChange={(e) => SH(e.target.value)} />
+                        <input
+                            type="date"
+                            value={hasta}
+                            min={desde || undefined}
+                            onChange={(e) => {
+                                setHasta(e.target.value);
+                                setPagina(1);
+                            }}
+                        />
                     </label>
-                    <Boton onClick={() => void cargar()}>Aplicar filtros</Boton>
+                    {hayFiltros && (
+                        <button type="button" className="btn btn-secundario" onClick={limpiarFiltros}>
+                            Limpiar filtros
+                        </button>
+                    )}
                 </div>
+                {rangoInvalido && (
+                    <div className="alerta error">La fecha "desde" no puede ser posterior a "hasta".</div>
+                )}
                 {error && <div className="alerta error">{error}</div>}
-                {cargando ? (
+                {cargando && datos.length === 0 ? (
                     <Cargando />
                 ) : datos.length === 0 ? (
-                    <Vacio />
+                    <Vacio
+                        texto={
+                            hayFiltros
+                                ? 'No hay accesos con esos filtros.'
+                                : 'Todavía no hay accesos registrados.'
+                        }
+                    />
                 ) : (
-                    <div className="tabla-scroll">
+                    <div className={`tabla-scroll ${cargando ? 'tabla-actualizando' : ''}`}>
                         <table>
                             <thead>
                                 <tr>
@@ -348,6 +453,17 @@ export function Bitacora() {
                         </table>
                     </div>
                 )}
+                <Paginacion
+                    pagina={pagina}
+                    paginas={paginas}
+                    total={total}
+                    limite={limite}
+                    onPagina={setPagina}
+                    onLimite={(n) => {
+                        setLimite(n);
+                        setPagina(1);
+                    }}
+                />
             </div>
         </>
     );

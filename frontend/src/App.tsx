@@ -22,14 +22,14 @@ export default function App() {
                         <Route element={<Protegida />}>
                             <Route element={<Layout />}>
                                 <Route index element={<Dashboard />} />
-                                <Route path="productos" element={<Catalogos tipo="productos" />} />
+                                <Route path="productos" element={<Catalogos key="productos" tipo="productos" />} />
                                 <Route
                                     path="categorias"
-                                    element={<Catalogos tipo="categorias" />}
+                                    element={<Catalogos key="categorias" tipo="categorias" />}
                                 />
                                 <Route
                                     path="proveedores"
-                                    element={<Catalogos tipo="proveedores" />}
+                                    element={<Catalogos key="proveedores" tipo="proveedores" />}
                                 />
                                 <Route path="movimientos" element={<Movimientos />} />
                                 <Route path="reportes" element={<Reportes />} />

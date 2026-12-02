@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { movimientosApi, productosApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { Boton, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
+import Paginacion from '../components/Paginacion';
 import type { Producto, Movimiento } from '../types';
 const motivos: any = {
     entrada: [
@@ -20,11 +21,22 @@ const motivos: any = {
     ],
 };
 export default function Movimientos() {
-    const [datos, D] = useState<Movimiento[]>([]),
+    const [datos, setDatos] = useState<Movimiento[]>([]),
         [productos, P] = useState<Producto[]>([]),
         [cargando, C] = useState(true),
         [modal, M] = useState(false),
         [error, E] = useState(''),
+        [errorLista, setErrorLista] = useState(''),
+        [pagina, setPagina] = useState(1),
+        [limite, setLimite] = useState(20),
+        [total, setTotal] = useState(0),
+        [paginas, setPaginas] = useState(0),
+        [filtroTipo, setFiltroTipo] = useState(''),
+        [filtroMotivo, setFiltroMotivo] = useState(''),
+        [desde, setDesde] = useState(''),
+        [hasta, setHasta] = useState(''),
+        // Cada vez que cambia, se vuelve a pedir el historial (botón de actualizar y tras guardar)
+        [recarga, setRecarga] = useState(0),
         [form, F] = useState<any>({
             productoId: '',
             tipo: 'entrada',
@@ -33,24 +45,80 @@ export default function Movimientos() {
             precioUnitario: '',
             observacion: '',
         });
-    async function cargar() {
+    const ultimaPeticion = useRef(0);
+    const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
+    const hayFiltros = filtroTipo !== '' || filtroMotivo !== '' || desde !== '' || hasta !== '';
+    // Motivos del filtro: los del tipo elegido o, sin tipo, todos sin repetir ("ajuste" está en ambos)
+    const opcionesMotivo: string[][] = filtroTipo
+        ? motivos[filtroTipo]
+        : [
+              ...motivos.entrada,
+              ...motivos.salida.filter(
+                  (m: string[]) => !motivos.entrada.some((e: string[]) => e[0] === m[0]),
+              ),
+          ];
+    // El historial se pide al servidor ya filtrado y paginado, nunca completo
+    useEffect(() => {
+        if (rangoInvalido) return;
+        // Si se cambian los filtros rápido, una respuesta vieja no debe pisar a la nueva
+        const peticion = ++ultimaPeticion.current;
         C(true);
+        setErrorLista('');
+        movimientosApi
+            .listar({
+                pagina,
+                limite,
+                tipo: filtroTipo || undefined,
+                motivo: filtroMotivo || undefined,
+                // Fechas de calendario en hora de Bolivia (UTC-4, sin horario de verano)
+                desde: desde ? `${desde}T00:00:00-04:00` : undefined,
+                hasta: hasta ? `${hasta}T23:59:59.999-04:00` : undefined,
+            })
+            .then((r) => {
+                if (peticion !== ultimaPeticion.current) return;
+                const d = r.data;
+                // Si la página quedó vacía, se retrocede a la última que existe
+                if (d.paginas > 0 && pagina > d.paginas) {
+                    setPagina(d.paginas);
+                    return;
+                }
+                setDatos(d.datos || []);
+                setTotal(d.total ?? 0);
+                setPaginas(d.paginas ?? 0);
+                C(false);
+            })
+            .catch((e) => {
+                if (peticion !== ultimaPeticion.current) return;
+                setErrorLista(mensajeError(e));
+                C(false);
+            });
+    }, [pagina, limite, filtroTipo, filtroMotivo, desde, hasta, rangoInvalido, recarga]);
+    // Productos para elegir en el formulario de registro (el stock se actualiza tras cada movimiento)
+    async function cargarProductos() {
         try {
-            const [a, b] = await Promise.all([
-                movimientosApi.listar({ pagina: 1, limite: 100 }),
-                productosApi.listar({ pagina: 1, limite: 100 }),
-            ]);
-            D(a.data.datos || []);
-            P(b.data.datos || []);
+            const r = await productosApi.listar({ pagina: 1, limite: 100 });
+            P(r.data.datos || []);
         } catch (e) {
-            E(mensajeError(e));
-        } finally {
-            C(false);
+            setErrorLista(mensajeError(e));
         }
     }
     useEffect(() => {
-        void cargar();
+        void cargarProductos();
     }, []);
+    function cambiarFiltroTipo(tipo: string) {
+        setFiltroTipo(tipo);
+        if (tipo && filtroMotivo && !motivos[tipo].some((m: string[]) => m[0] === filtroMotivo)) {
+            setFiltroMotivo('');
+        }
+        setPagina(1);
+    }
+    function limpiarFiltros() {
+        setFiltroTipo('');
+        setFiltroMotivo('');
+        setDesde('');
+        setHasta('');
+        setPagina(1);
+    }
     function cambiarTipo(tipo: string) {
         F((f: any) => ({ ...f, tipo, motivo: motivos[tipo][0][0] }));
     }
@@ -75,7 +143,9 @@ export default function Movimientos() {
                 precioUnitario: '',
                 observacion: '',
             });
-            await cargar();
+            setPagina(1);
+            setRecarga((n) => n + 1);
+            await cargarProductos();
         } catch (e) {
             E(mensajeError(e));
         }
@@ -92,20 +162,89 @@ export default function Movimientos() {
                     </Boton>
                 }
             />
-            {error && <div className="alerta error">{error}</div>}
+            {errorLista && <div className="alerta error">{errorLista}</div>}
             <div className="panel tabla-panel">
                 <div className="tabla-toolbar">
                     <strong>Historial de movimientos</strong>
-                    <button className="icon-btn" onClick={() => void cargar()}>
+                    <button
+                        className="icon-btn"
+                        title="Actualizar"
+                        onClick={() => setRecarga((n) => n + 1)}
+                    >
                         <RefreshCw size={17} />
                     </button>
                 </div>
-                {cargando ? (
+                <div className="filtros">
+                    <label>
+                        Tipo
+                        <select value={filtroTipo} onChange={(e) => cambiarFiltroTipo(e.target.value)}>
+                            <option value="">Todos</option>
+                            <option value="entrada">Entradas</option>
+                            <option value="salida">Salidas</option>
+                        </select>
+                    </label>
+                    <label>
+                        Motivo
+                        <select
+                            value={filtroMotivo}
+                            onChange={(e) => {
+                                setFiltroMotivo(e.target.value);
+                                setPagina(1);
+                            }}
+                        >
+                            <option value="">Todos</option>
+                            {opcionesMotivo.map((m) => (
+                                <option key={m[0]} value={m[0]}>
+                                    {m[1]}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
+                        Desde
+                        <input
+                            type="date"
+                            value={desde}
+                            max={hasta || undefined}
+                            onChange={(e) => {
+                                setDesde(e.target.value);
+                                setPagina(1);
+                            }}
+                        />
+                    </label>
+                    <label>
+                        Hasta
+                        <input
+                            type="date"
+                            value={hasta}
+                            min={desde || undefined}
+                            onChange={(e) => {
+                                setHasta(e.target.value);
+                                setPagina(1);
+                            }}
+                        />
+                    </label>
+                    {hayFiltros && (
+                        <button type="button" className="btn btn-secundario" onClick={limpiarFiltros}>
+                            Limpiar filtros
+                        </button>
+                    )}
+                </div>
+                {rangoInvalido && (
+                    <div className="alerta error">La fecha "desde" no puede ser posterior a "hasta".</div>
+                )}
+                {cargando && datos.length === 0 ? (
                     <Cargando />
                 ) : datos.length === 0 ? (
-                    <Vacio />
+                    <Vacio
+                        texto={
+                            hayFiltros
+                                ? 'No hay movimientos con esos filtros.'
+                                : 'Todavía no hay movimientos registrados.'
+                        }
+                    />
                 ) : (
-                    <div className="tabla-scroll">
+                    <div className={`tabla-scroll ${cargando ? 'tabla-actualizando' : ''}`}>
                         <table>
                             <thead>
                                 <tr>
@@ -147,6 +286,17 @@ export default function Movimientos() {
                         </table>
                     </div>
                 )}
+                <Paginacion
+                    pagina={pagina}
+                    paginas={paginas}
+                    total={total}
+                    limite={limite}
+                    onPagina={setPagina}
+                    onLimite={(n) => {
+                        setLimite(n);
+                        setPagina(1);
+                    }}
+                />
             </div>
             {modal && (
                 <Modal titulo="Registrar movimiento" cerrar={() => M(false)}>

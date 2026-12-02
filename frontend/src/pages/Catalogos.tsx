@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { categoriasApi, proveedoresApi, productosApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import type { Categoria, Proveedor, Producto } from '../types';
 import { Boton, Buscador, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
+import Paginacion from '../components/Paginacion';
+import { useDebounce } from '../hooks/useDebounce';
 type Tipo = 'productos' | 'categorias' | 'proveedores';
 const configs: any = {
     categorias: {
@@ -67,8 +69,32 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         [edicion, ED] = useState<any>(null),
         [form, F] = useState<any>({}),
         [eliminados, EL] = useState(false),
-        [guardando, G] = useState(false);
+        [guardando, G] = useState(false),
+        [pagina, setPagina] = useState(1),
+        [limite, setLimite] = useState(20),
+        [total, setTotal] = useState(0),
+        [paginas, setPaginas] = useState(0),
+        [filtroCategoria, setFiltroCategoria] = useState(''),
+        [filtroProveedor, setFiltroProveedor] = useState(''),
+        [soloBajo, setSoloBajo] = useState(false);
+    // Los productos activos se buscan, filtran y paginan EN EL SERVIDOR. El resto (categorías,
+    // proveedores y los eliminados) son listas cortas y se filtran en el navegador.
+    const porServidor = tipo === 'productos' && !eliminados;
+    const busquedaDiferida = useDebounce(busqueda, 350);
+    const textoServidor = porServidor ? busquedaDiferida.trim() : '';
+    const ultimaPeticion = useRef(0);
+    const hayFiltros =
+        porServidor && (busqueda.trim() !== '' || filtroCategoria !== '' || filtroProveedor !== '' || soloBajo);
+    function limpiarFiltros() {
+        B('');
+        setFiltroCategoria('');
+        setFiltroProveedor('');
+        setSoloBajo(false);
+        setPagina(1);
+    }
     async function cargar() {
+        // Si el usuario sigue escribiendo, una respuesta vieja no debe pisar a la nueva
+        const peticion = ++ultimaPeticion.current;
         L(true);
         E('');
         try {
@@ -76,7 +102,14 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                 tipo === 'productos'
                     ? eliminados
                         ? await productosApi.eliminados()
-                        : await productosApi.listar({ pagina: 1, limite: 100, buscar: busqueda })
+                        : await productosApi.listar({
+                              pagina,
+                              limite,
+                              buscar: textoServidor || undefined,
+                              categoriaId: filtroCategoria || undefined,
+                              proveedorId: filtroProveedor || undefined,
+                              stockBajo: soloBajo || undefined,
+                          })
                     : tipo === 'categorias'
                       ? eliminados
                           ? await categoriasApi.eliminadas()
@@ -84,25 +117,45 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                       : eliminados
                         ? await proveedoresApi.eliminados()
                         : await proveedoresApi.listar();
+            if (peticion !== ultimaPeticion.current) return;
             const d = r.data;
-            S(Array.isArray(d) ? d : d.datos || []);
-            if (tipo === 'productos') {
-                const [a, b] = await Promise.all([categoriasApi.listar(), proveedoresApi.listar()]);
-                C(a.data);
-                P(b.data);
+            if (Array.isArray(d)) {
+                S(d);
+            } else {
+                // Si la página quedó vacía (por ejemplo, al eliminar el último de la página), se retrocede
+                if (d.paginas > 0 && pagina > d.paginas) {
+                    setPagina(d.paginas);
+                    return;
+                }
+                S(d.datos || []);
+                setTotal(d.total ?? 0);
+                setPaginas(d.paginas ?? 0);
             }
         } catch (e) {
-            E(mensajeError(e));
+            if (peticion === ultimaPeticion.current) E(mensajeError(e));
         } finally {
-            L(false);
+            if (peticion === ultimaPeticion.current) L(false);
         }
     }
     useEffect(() => {
         void cargar();
-    }, [tipo, eliminados]);
+    }, [tipo, eliminados, pagina, limite, textoServidor, filtroCategoria, filtroProveedor, soloBajo]);
+    // Categorías y proveedores para los filtros y los formularios de producto
+    useEffect(() => {
+        if (tipo !== 'productos') return;
+        void Promise.all([categoriasApi.listar(), proveedoresApi.listar()])
+            .then(([a, b]) => {
+                C(a.data);
+                P(b.data);
+            })
+            .catch((e) => E(mensajeError(e)));
+    }, [tipo]);
     const filtrados = useMemo(
-        () => datos.filter((x) => JSON.stringify(x).toLowerCase().includes(busqueda.toLowerCase())),
-        [datos, busqueda],
+        () =>
+            porServidor
+                ? datos
+                : datos.filter((x) => JSON.stringify(x).toLowerCase().includes(busqueda.toLowerCase())),
+        [datos, busqueda, porServidor],
     );
     function nuevo() {
         ED(null);
@@ -212,8 +265,13 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                 <div className="tabla-toolbar">
                     <Buscador
                         valor={busqueda}
-                        onChange={B}
-                        placeholder="Buscar en el catálogo..."
+                        onChange={(v) => {
+                            B(v);
+                            setPagina(1);
+                        }}
+                        placeholder={
+                            tipo === 'productos' ? 'Buscar por nombre o código...' : 'Buscar en el catálogo...'
+                        }
                     />
                     {admin && (
                         <button
@@ -227,12 +285,72 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                         <RefreshCw size={17} />
                     </button>
                 </div>
-                {cargando ? (
+                {porServidor && (
+                    <div className="filtros">
+                        <label>
+                            Categoría
+                            <select
+                                value={filtroCategoria}
+                                onChange={(e) => {
+                                    setFiltroCategoria(e.target.value);
+                                    setPagina(1);
+                                }}
+                            >
+                                <option value="">Todas</option>
+                                {categorias.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            Proveedor
+                            <select
+                                value={filtroProveedor}
+                                onChange={(e) => {
+                                    setFiltroProveedor(e.target.value);
+                                    setPagina(1);
+                                }}
+                            >
+                                <option value="">Todos</option>
+                                {proveedores.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                        {p.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="filtro-check">
+                            <input
+                                type="checkbox"
+                                checked={soloBajo}
+                                onChange={(e) => {
+                                    setSoloBajo(e.target.checked);
+                                    setPagina(1);
+                                }}
+                            />
+                            Solo stock bajo
+                        </label>
+                        {hayFiltros && (
+                            <button type="button" className="btn btn-secundario" onClick={limpiarFiltros}>
+                                Limpiar filtros
+                            </button>
+                        )}
+                    </div>
+                )}
+                {cargando && datos.length === 0 ? (
                     <Cargando />
                 ) : filtrados.length === 0 ? (
-                    <Vacio />
+                    <Vacio
+                        texto={
+                            hayFiltros
+                                ? 'Ningún producto coincide con la búsqueda o los filtros.'
+                                : 'No hay registros para mostrar.'
+                        }
+                    />
                 ) : (
-                    <div className="tabla-scroll">
+                    <div className={`tabla-scroll ${cargando ? 'tabla-actualizando' : ''}`}>
                         <table>
                             <thead>
                                 <tr>
@@ -342,6 +460,19 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                             </tbody>
                         </table>
                     </div>
+                )}
+                {porServidor && (
+                    <Paginacion
+                        pagina={pagina}
+                        paginas={paginas}
+                        total={total}
+                        limite={limite}
+                        onPagina={setPagina}
+                        onLimite={(n) => {
+                            setLimite(n);
+                            setPagina(1);
+                        }}
+                    />
                 )}
             </div>
             {modal && (
