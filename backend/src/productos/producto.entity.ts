@@ -34,6 +34,12 @@ export class Producto {
   @Column({ type: 'text', nullable: true })
   descripcion?: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  imagenUrl?: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  imagenPublicId?: string | null;
+
   @Index()
   @Column()
   categoriaId: number;

@@ -5,6 +5,7 @@ import { mensajeError } from '../api/cliente';
 import { Encabezado, Boton } from '../components/UI';
 import { useEffect } from 'react';
 import type { Categoria, Proveedor } from '../types';
+import { useAvisos } from '../context/avisos';
 async function descargar(promise: Promise<any>, nombre: string) {
     const r = await promise;
     const url = URL.createObjectURL(r.data);
@@ -15,6 +16,7 @@ async function descargar(promise: Promise<any>, nombre: string) {
     URL.revokeObjectURL(url);
 }
 export default function Reportes() {
+    const { avisar } = useAvisos();
     const [cats, C] = useState<Categoria[]>([]),
         [provs, P] = useState<Proveedor[]>([]),
         [cat, SC] = useState(''),
@@ -47,6 +49,7 @@ export default function Reportes() {
                 }),
                 'reporte-inventario.pdf',
             );
+            avisar('exito', 'El reporte de inventario se descargó correctamente.');
         } catch (e) {
             E(await errorBlob(e));
         } finally {
@@ -79,6 +82,7 @@ export default function Reportes() {
                 }),
                 'reporte-movimientos.pdf',
             );
+            avisar('exito', 'El reporte de movimientos se descargó correctamente.');
         } catch (e) {
             E(await errorBlob(e));
         } finally {

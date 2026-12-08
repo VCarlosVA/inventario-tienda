@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, ImagePlus, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { categoriasApi, proveedoresApi, productosApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +9,8 @@ import { Boton, Buscador, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
 import Paginacion from '../components/Paginacion';
 import { useDebounce } from '../hooks/useDebounce';
+import { useConfirmacion } from '../hooks/useConfirmacion';
+import { useAvisos } from '../context/avisos';
 type Tipo = 'productos' | 'categorias' | 'proveedores';
 const configs: any = {
     categorias: {
@@ -56,9 +59,12 @@ function textoOpcional(valor: unknown): string | null {
     return texto === '' ? null : texto;
 }
 export default function Catalogos({ tipo }: { tipo: Tipo }) {
+    const nav = useNavigate();
     const cfg = configs[tipo],
         { usuario } = useAuth(),
         admin = usuario?.rol === 'administrador';
+    const { confirmar, dialogo } = useConfirmacion();
+    const { avisar } = useAvisos();
     const [datos, S] = useState<any[]>([]),
         [categorias, C] = useState<Categoria[]>([]),
         [proveedores, P] = useState<Proveedor[]>([]),
@@ -76,7 +82,18 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         [paginas, setPaginas] = useState(0),
         [filtroCategoria, setFiltroCategoria] = useState(''),
         [filtroProveedor, setFiltroProveedor] = useState(''),
-        [soloBajo, setSoloBajo] = useState(false);
+        [soloBajo, setSoloBajo] = useState(false),
+        [previsualizacion, setPrevisualizacion] = useState('');
+    useEffect(() => {
+        if (tipo !== 'productos') return;
+        const archivo = form.imagenArchivo as File | null | undefined;
+        if (archivo) {
+            const url = URL.createObjectURL(archivo);
+            setPrevisualizacion(url);
+            return () => URL.revokeObjectURL(url);
+        }
+        setPrevisualizacion(form.quitarImagen ? '' : edicion?.imagenUrl || '');
+    }, [tipo, form.imagenArchivo, form.quitarImagen, edicion]);
     // Los productos activos se buscan, filtran y paginan EN EL SERVIDOR. El resto (categorías,
     // proveedores y los eliminados) son listas cortas y se filtran en el navegador.
     const porServidor = tipo === 'productos' && !eliminados;
@@ -171,6 +188,8 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                       precioVenta: '',
                       stockMinimo: 0,
                       unidad: 'unidad',
+                      imagenArchivo: null,
+                      quitarImagen: false,
                   }
                 : {},
         );
@@ -180,7 +199,7 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         ED(x);
         F(
             tipo === 'productos'
-                ? { ...x, categoriaId: String(x.categoriaId), proveedorId: String(x.proveedorId) }
+                ? { ...x, categoriaId: String(x.categoriaId), proveedorId: String(x.proveedorId), imagenArchivo: null, quitarImagen: false }
                 : { ...x },
         );
         M(true);
@@ -216,8 +235,26 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                     direccion: textoOpcional(form.direccion),
                 };
             }
-            if (edicion) await cfg.api.editar(edicion.id, d);
-            else await cfg.api.crear(d);
+            let productoId: number | undefined;
+            if (edicion) {
+                await cfg.api.editar(edicion.id, d);
+                productoId = edicion.id;
+            } else {
+                const respuesta = await cfg.api.crear(d);
+                if (tipo === 'productos') {
+                    productoId = respuesta.data.id as number;
+                    // Si falla la subida, el siguiente intento editará el producto ya creado.
+                    ED(respuesta.data);
+                }
+            }
+            if (tipo === 'productos' && productoId) {
+                if (form.imagenArchivo instanceof File) {
+                    await productosApi.subirImagen(productoId, form.imagenArchivo);
+                } else if (form.quitarImagen && edicion?.imagenUrl) {
+                    await productosApi.quitarImagen(productoId);
+                }
+            }
+            avisar('exito', `${form.nombre} ${edicion ? 'se actualizó' : 'se creó'} correctamente.`);
             M(false);
             await cargar();
         } catch (e) {
@@ -227,9 +264,10 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         }
     }
     async function eliminar(x: any) {
-        if (!confirm(`¿Eliminar ${x.nombre}?`)) return;
+        if (!(await confirmar(`¿Deseas eliminar ${x.nombre}? El registro se conservará en la papelera.`))) return;
         try {
             await cfg.api.eliminar(x.id);
+            avisar('exito', `${x.nombre} se eliminó correctamente.`);
             await cargar();
         } catch (e) {
             E(mensajeError(e));
@@ -238,6 +276,7 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
     async function restaurar(x: any) {
         try {
             await cfg.api.restaurar(x.id);
+            avisar('exito', `${x.nombre} se restauró correctamente.`);
             await cargar();
         } catch (e) {
             E(mensajeError(e));
@@ -356,6 +395,7 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                                 <tr>
                                     {(tipo === 'productos'
                                         ? [
+                                              'Imagen',
                                               'Código',
                                               'Producto',
                                               'Categoría',
@@ -378,6 +418,13 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                                     <tr key={x.id}>
                                         {tipo === 'productos' ? (
                                             <>
+                                                <td>
+                                                    {x.imagenUrl ? (
+                                                        <img src={x.imagenUrl} alt={`Imagen de ${x.nombre}`} loading="lazy" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8 }} />
+                                                    ) : (
+                                                        <span className="texto-secundario">—</span>
+                                                    )}
+                                                </td>
                                                 <td>
                                                     <strong>{x.codigo}</strong>
                                                 </td>
@@ -435,6 +482,16 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                                                     </button>
                                                 ) : (
                                                     <>
+                                                        {tipo === 'productos' && (
+                                                            <button
+                                                                className="accion-btn verde"
+                                                                onClick={() => nav(`/movimientos?producto=${x.id}`)}
+                                                                title="Registrar movimiento"
+                                                                aria-label={`Registrar movimiento de ${x.nombre}`}
+                                                            >
+                                                                <ArrowLeftRight size={16} />
+                                                            </button>
+                                                        )}
                                                         <button
                                                             className="accion-btn"
                                                             onClick={() => editar(x)}
@@ -528,6 +585,54 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                                 </label>
                             ))}
                         </div>
+                        {tipo === 'productos' && (
+                            <section className="campo-imagen-producto" aria-label="Imagen del producto">
+                                <label htmlFor="imagen-producto">Imagen del producto</label>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                                    {previsualizacion ? (
+                                        <img src={previsualizacion} alt="Vista previa del producto" style={{ width: 112, height: 112, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--borde, #ccc)' }} />
+                                    ) : (
+                                        <div style={{ width: 112, height: 112, display: 'grid', placeItems: 'center', border: '1px dashed var(--borde, #aaa)', borderRadius: 10 }}>
+                                            <ImagePlus size={28} aria-hidden="true" />
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'grid', gap: 8 }}>
+                                        <input
+                                            id="imagen-producto"
+                                            key={form.imagenArchivo?.name || 'sin-imagen'}
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            onChange={(evento) => {
+                                                const archivo = evento.target.files?.[0] || null;
+                                                if (archivo && archivo.size > 5 * 1024 * 1024) {
+                                                    E('La imagen no puede superar los 5 MB.');
+                                                    evento.target.value = '';
+                                                    return;
+                                                }
+                                                F({ ...form, imagenArchivo: archivo, quitarImagen: false });
+                                                E('');
+                                            }}
+                                        />
+                                        <small>JPG, PNG o WEBP. Tamaño máximo: 5 MB.</small>
+                                        {(form.imagenArchivo || (edicion?.imagenUrl && !form.quitarImagen)) && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-secundario"
+                                                onClick={() => {
+                                                    if (form.imagenArchivo) {
+                                                        F({ ...form, imagenArchivo: null });
+                                                    } else {
+                                                        F({ ...form, quitarImagen: true });
+                                                    }
+                                                }}
+                                            >
+                                                <X size={15} /> Quitar imagen
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            </section>
+                        )}
                         {error && <div className="alerta error">{error}</div>}
                         <div className="modal-acciones">
                             <Boton kind="secundario" onClick={() => M(false)}>
@@ -540,6 +645,7 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                     </form>
                 </Modal>
             )}
+            {dialogo}
         </>
     );
 }

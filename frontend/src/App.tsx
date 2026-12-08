@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { CarritoProvider } from './context/CarritoContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { AvisosProvider } from './context/AvisosProvider';
 import Protegida from './components/Protegida';
 import Layout from './components/Layout';
 import { Login, Registro, Olvide, Restablecer } from './pages/Auth';
@@ -8,13 +10,16 @@ import Dashboard from './pages/Dashboard';
 import Catalogos from './pages/Catalogos';
 import Movimientos from './pages/Movimientos';
 import Reportes from './pages/Reportes';
+import Ventas from './pages/Ventas';
 import { Usuarios, Bitacora } from './pages/Administracion';
 export default function App() {
     return (
         <ThemeProvider>
-            <AuthProvider>
-                <BrowserRouter>
-                    <Routes>
+            <AvisosProvider>
+                <AuthProvider>
+                    <CarritoProvider>
+                        <BrowserRouter>
+                            <Routes>
                         <Route path="/login" element={<Login />} />
                         <Route path="/registro" element={<Registro />} />
                         <Route path="/olvide-password" element={<Olvide />} />
@@ -32,6 +37,7 @@ export default function App() {
                                     element={<Catalogos key="proveedores" tipo="proveedores" />}
                                 />
                                 <Route path="movimientos" element={<Movimientos />} />
+                                <Route path="ventas" element={<Ventas />} />
                                 <Route path="reportes" element={<Reportes />} />
                                 <Route element={<Protegida admin />}>
                                     <Route path="usuarios" element={<Usuarios />} />
@@ -40,9 +46,11 @@ export default function App() {
                             </Route>
                         </Route>
                         <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </BrowserRouter>
-            </AuthProvider>
+                            </Routes>
+                        </BrowserRouter>
+                    </CarritoProvider>
+                </AuthProvider>
+            </AvisosProvider>
         </ThemeProvider>
     );
 }

@@ -13,4 +13,4 @@ de stock, con reportes, estadísticas y autenticación segura con roles.
 - Despliegue: Docker, Kubernetes
 
 ## Estado
-En desarrollo.
+En desarrollo. El catálogo de productos admite imágenes almacenadas en Cloudinary; las credenciales se configuran exclusivamente en el backend mediante variables de entorno.

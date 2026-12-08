@@ -28,6 +28,7 @@ const enlaces = [
     { to: '/categorias', label: 'Categorías', icon: Folder },
     { to: '/proveedores', label: 'Proveedores', icon: Truck },
     { to: '/movimientos', label: 'Movimientos', icon: Activity },
+    { to: '/ventas', label: 'Ventas', icon: ShoppingBasket },
     { to: '/reportes', label: 'Reportes', icon: FileText },
 ];
 export default function Layout() {

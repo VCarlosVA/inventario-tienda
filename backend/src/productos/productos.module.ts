@@ -6,6 +6,7 @@ import { Proveedor } from '../proveedores/proveedor.entity';
 import { Producto } from './producto.entity';
 import { ProductosController } from './productos.controller';
 import { ProductosService } from './productos.service';
+import { CloudinaryService } from './cloudinary.service';
 
 @Module({
   imports: [
@@ -13,6 +14,6 @@ import { ProductosService } from './productos.service';
     AuthModule,
   ],
   controllers: [ProductosController],
-  providers: [ProductosService],
+  providers: [ProductosService, CloudinaryService],
 })
 export class ProductosModule {}

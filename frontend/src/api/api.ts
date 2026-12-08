@@ -11,7 +11,14 @@ export const authApi = {
 };
 export const productosApi = {
     listar: (p: Record<string, unknown> = {}) => cliente.get('/productos', { params: p }),
+    obtener: (id: number) => cliente.get(`/productos/${id}`),
     crear: (d: unknown) => cliente.post('/productos', d),
+    subirImagen: (id: number, archivo: File) => {
+        const datos = new FormData();
+        datos.append('imagen', archivo);
+        return cliente.post(`/productos/${id}/imagen`, datos);
+    },
+    quitarImagen: (id: number) => cliente.delete(`/productos/${id}/imagen`),
     editar: (id: number, d: unknown) => cliente.patch(`/productos/${id}`, d),
     eliminar: (id: number) => cliente.delete(`/productos/${id}`),
     eliminados: () => cliente.get('/productos/eliminados'),

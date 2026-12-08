@@ -36,6 +36,7 @@ export interface Producto {
     codigo: string;
     nombre: string;
     descripcion?: string;
+    imagenUrl?: string | null;
     categoriaId: number;
     proveedorId: number;
     categoria?: Categoria;
