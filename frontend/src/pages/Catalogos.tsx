@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+=======
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, ImagePlus, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { categoriasApi, proveedoresApi, productosApi } from '../api/api';
@@ -117,7 +121,11 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         admin = usuario?.rol === 'administrador';
     const { confirmar, dialogo } = useConfirmacion();
     const { avisar } = useAvisos();
+<<<<<<< HEAD
     const [datos, S] = useState<RegistroCatalogo[]>([]),
+=======
+    const [datos, S] = useState<any[]>([]),
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
         [categorias, C] = useState<Categoria[]>([]),
         [proveedores, P] = useState<Proveedor[]>([]),
         [busqueda, B] = useState(''),
@@ -138,13 +146,21 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
         [previsualizacion, setPrevisualizacion] = useState('');
     useEffect(() => {
         if (tipo !== 'productos') return;
+<<<<<<< HEAD
         const archivo = archivoFormulario(form.imagenArchivo);
+=======
+        const archivo = form.imagenArchivo as File | null | undefined;
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
         if (archivo) {
             const url = URL.createObjectURL(archivo);
             setPrevisualizacion(url);
             return () => URL.revokeObjectURL(url);
         }
+<<<<<<< HEAD
         setPrevisualizacion(form.quitarImagen ? '' : edicion && esProducto(edicion) ? edicion.imagenUrl || '' : '');
+=======
+        setPrevisualizacion(form.quitarImagen ? '' : edicion?.imagenUrl || '');
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
     }, [tipo, form.imagenArchivo, form.quitarImagen, edicion]);
     // Los productos activos se buscan, filtran y paginan EN EL SERVIDOR. El resto (categorías,
     // proveedores y los eliminados) son listas cortas y se filtran en el navegador.
@@ -272,6 +288,7 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
     function editar(x: RegistroCatalogo) {
         ED(x);
         F(
+<<<<<<< HEAD
             esProducto(x)
                 ? {
                       ...x,
@@ -280,6 +297,10 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                       imagenArchivo: null,
                       quitarImagen: false,
                   }
+=======
+            tipo === 'productos'
+                ? { ...x, categoriaId: String(x.categoriaId), proveedorId: String(x.proveedorId), imagenArchivo: null, quitarImagen: false }
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                 : { ...x },
         );
         M(true);
@@ -322,6 +343,7 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
             } else {
                 const respuesta = await cfg.api.crear(d);
                 if (tipo === 'productos') {
+<<<<<<< HEAD
                     const datosCreados = obtenerDatos(respuesta);
                     if (
                         typeof datosCreados !== 'object' ||
@@ -334,12 +356,21 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                     productoId = datosCreados.id;
                     // Si falla la subida, el siguiente intento editará el producto ya creado.
                     ED(datosCreados as Producto);
+=======
+                    productoId = respuesta.data.id as number;
+                    // Si falla la subida, el siguiente intento editará el producto ya creado.
+                    ED(respuesta.data);
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                 }
             }
             if (tipo === 'productos' && productoId) {
                 if (form.imagenArchivo instanceof File) {
                     await productosApi.subirImagen(productoId, form.imagenArchivo);
+<<<<<<< HEAD
                 } else if (form.quitarImagen && edicion && esProducto(edicion) && edicion.imagenUrl) {
+=======
+                } else if (form.quitarImagen && edicion?.imagenUrl) {
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                     await productosApi.quitarImagen(productoId);
                 }
             }
@@ -352,7 +383,11 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
             G(false);
         }
     }
+<<<<<<< HEAD
     async function eliminar(x: RegistroCatalogo) {
+=======
+    async function eliminar(x: any) {
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
         if (!(await confirmar(`¿Deseas eliminar ${x.nombre}? El registro se conservará en la papelera.`))) return;
         try {
             await cfg.api.eliminar(x.id);
@@ -686,7 +721,11 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                                     <div style={{ display: 'grid', gap: 8 }}>
                                         <input
                                             id="imagen-producto"
+<<<<<<< HEAD
                                             key={archivoFormulario(form.imagenArchivo)?.name || 'sin-imagen'}
+=======
+                                            key={form.imagenArchivo?.name || 'sin-imagen'}
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                                             type="file"
                                             accept="image/jpeg,image/png,image/webp"
                                             onChange={(evento) => {
@@ -701,12 +740,20 @@ export default function Catalogos({ tipo }: { tipo: Tipo }) {
                                             }}
                                         />
                                         <small>JPG, PNG o WEBP. Tamaño máximo: 5 MB.</small>
+<<<<<<< HEAD
                                         {(form.imagenArchivo || (edicion && esProducto(edicion) && edicion.imagenUrl && !form.quitarImagen)) && (
+=======
+                                        {(form.imagenArchivo || (edicion?.imagenUrl && !form.quitarImagen)) && (
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                                             <button
                                                 type="button"
                                                 className="btn btn-secundario"
                                                 onClick={() => {
+<<<<<<< HEAD
                                                     if (archivoFormulario(form.imagenArchivo)) {
+=======
+                                                    if (form.imagenArchivo) {
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                                                         F({ ...form, imagenArchivo: null });
                                                     } else {
                                                         F({ ...form, quitarImagen: true });

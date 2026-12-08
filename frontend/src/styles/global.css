@@ -1657,6 +1657,7 @@ td strong {
 .venta-detalle-total strong { color:var(--blue); font:800 20px Manrope,sans-serif; }
 .venta-detalle-modal .modal-acciones { flex-wrap:wrap; }
 @media(max-width:480px) { .venta-detalle-datos { grid-template-columns:1fr; } .venta-detalle-modal { padding:14px; } }
+<<<<<<< HEAD
 
 
 /* --------------------------------------------------------------------------
@@ -1967,3 +1968,5 @@ tbody tr:hover { background: color-mix(in srgb, var(--blue-soft) 38%, var(--surf
     .filtros { padding: 11px; }
     .reporte-card { padding: 16px; }
 }
+=======
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b

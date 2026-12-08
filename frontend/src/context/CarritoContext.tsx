@@ -95,7 +95,10 @@ export function CarritoProvider({ children }: { children: ReactNode }) {
     );
 }
 
+<<<<<<< HEAD
 // eslint-disable-next-line react-refresh/only-export-components
+=======
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
 export function useCarrito() {
     const contexto = useContext(ContextoCarrito);
     if (!contexto) throw new Error('useCarrito debe usarse dentro de CarritoProvider');

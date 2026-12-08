@@ -9,9 +9,12 @@ import CampoPassword from '../components/CampoPassword';
 import Paginacion from '../components/Paginacion';
 import { useConfirmacion } from '../hooks/useConfirmacion';
 import { useAvisos } from '../context/avisos';
+<<<<<<< HEAD
 import type { UsuarioAdministracion, RegistroBitacora, Usuario } from '../types';
 
 type FormularioUsuario = { nombre: string; correo: string; password: string; rol: Usuario['rol'] };
+=======
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
 // El backend deja "bloqueadoHasta" con fecha aunque el bloqueo ya haya terminado
 // (se limpia en el siguiente intento de ingreso). Solo está bloqueado si esa fecha es futura.
 function bloqueadoVigente(u: { bloqueadoHasta?: string | null }): boolean {
@@ -20,7 +23,11 @@ function bloqueadoVigente(u: { bloqueadoHasta?: string | null }): boolean {
 export function Usuarios() {
     const { confirmar, dialogo } = useConfirmacion();
     const { avisar } = useAvisos();
+<<<<<<< HEAD
     const [datos, D] = useState<UsuarioAdministracion[]>([]),
+=======
+    const [datos, D] = useState<any[]>([]),
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
         [cargando, C] = useState(true),
         [error, E] = useState(''),
         [modal, M] = useState(false),
@@ -78,7 +85,11 @@ export function Usuarios() {
         F({ nombre: u.nombre, correo: u.correo, rol: u.rol, password: '' });
         M(true);
     }
+<<<<<<< HEAD
     async function accion(fn: () => Promise<unknown>): Promise<boolean> {
+=======
+    async function accion(fn: () => Promise<any>): Promise<boolean> {
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
         try {
             await fn();
             await cargar();

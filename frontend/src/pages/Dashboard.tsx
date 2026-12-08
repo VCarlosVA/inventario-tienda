@@ -158,20 +158,31 @@ export default function Dashboard() {
                     </label>
                 }
             />
+<<<<<<< HEAD
             <div className="metricas dashboard-metricas">
                 {cards.map(({ titulo, valor, Icono }, indice) => (
                     <div className={`metrica metrica-destacada metrica-${indice}`} key={titulo}>
+=======
+            <div className="metricas">
+                {cards.map(({ titulo, valor, Icono }, indice) => (
+                    <div className="metrica" key={titulo}>
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                         <div className={`metrica-icono m${indice}`}><Icono size={20} /></div>
                         <div><span>{titulo}</span><strong>{valor}</strong></div>
                     </div>
                 ))}
             </div>
+<<<<<<< HEAD
             <div className="metricas metricas-secundarias dashboard-metricas-secundarias">
+=======
+            <div className="metricas metricas-secundarias">
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                 <div className="metrica"><div className="metrica-icono m4"><Wallet /></div><div><span>Valor de inventario (compra)</span><strong>{bs(inventario?.valorInventarioCompra || 0)}</strong></div></div>
                 <div className="metrica"><div className="metrica-icono m1"><Wallet /></div><div><span>Valor de inventario (venta)</span><strong>{bs(inventario?.valorInventarioVenta || 0)}</strong></div></div>
                 <div className="metrica"><div className="metrica-icono m2"><AlertTriangle /></div><div><span>Productos sin stock</span><strong>{inventario?.productosSinStock ?? 0}</strong></div></div>
             </div>
             <div className="graficos-grid">
+<<<<<<< HEAD
                 <div className="panel grafico dashboard-panel">
                     <h3>Productos más vendidos</h3><p>Unidades vendidas en el período seleccionado</p>
                     {vendidos.length === 0 ? <MensajeGraficoVacio /> : (
@@ -189,6 +200,25 @@ export default function Dashboard() {
                     )}
                 </div>
                 <div className="panel grafico dashboard-panel">
+=======
+                <div className="panel grafico">
+                    <h3>Productos más vendidos</h3><p>Unidades vendidas en el período seleccionado</p>
+                    {vendidos.length === 0 ? <MensajeGraficoVacio /> : (
+                        <ResponsiveContainer width="100%" height={260}>
+                            <BarChart data={vendidos}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={colores.rejilla} /><XAxis dataKey="nombre" tick={{ fontSize: 11, fill: colores.texto }} /><YAxis tick={{ fill: colores.texto }} /><Tooltip contentStyle={tooltipStyle} /><Bar dataKey="unidades" fill="#3986c8" radius={[5, 5, 0, 0]} /></BarChart>
+                        </ResponsiveContainer>
+                    )}
+                </div>
+                <div className="panel grafico">
+                    <h3>Stock actual vs. mínimo</h3><p>Productos con mayor nivel de alerta</p>
+                    {stock.length === 0 ? <MensajeGraficoVacio /> : (
+                        <ResponsiveContainer width="100%" height={260}>
+                            <BarChart data={stock.slice(0, 8)}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={colores.rejilla} /><XAxis dataKey="codigo" tick={{ fontSize: 11, fill: colores.texto }} /><YAxis tick={{ fill: colores.texto }} /><Tooltip contentStyle={tooltipStyle} /><Bar dataKey="stock" name="Stock actual" fill="#3986c8" /><Bar dataKey="stockMinimo" name="Stock mínimo" fill="#d9952e" /></BarChart>
+                        </ResponsiveContainer>
+                    )}
+                </div>
+                <div className="panel grafico">
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                     <h3>Movimientos por día</h3><p>Entradas y salidas registradas en el período</p>
                     {dias.length === 0 || dias.every((dia) => dia.entradas === 0 && dia.salidas === 0) ? <MensajeGraficoVacio /> : (
                         <ResponsiveContainer width="100%" height={260}>
@@ -196,7 +226,11 @@ export default function Dashboard() {
                         </ResponsiveContainer>
                     )}
                 </div>
+<<<<<<< HEAD
                 <div className="panel grafico dashboard-panel">
+=======
+                <div className="panel grafico">
+>>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                     <h3>Ventas por categoría</h3><p>Distribución de ingresos en el período seleccionado</p>
                     {categorias.length === 0 ? <MensajeGraficoVacio /> : (
                         <ResponsiveContainer width="100%" height={260}>
