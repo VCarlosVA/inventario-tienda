@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LoaderCircle, Plus, Search } from 'lucide-react';
+import { LoaderCircle, Search } from 'lucide-react';
 export function Boton({
     children,
     onClick,

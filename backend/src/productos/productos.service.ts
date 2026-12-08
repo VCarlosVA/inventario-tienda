@@ -12,6 +12,7 @@ import { CreateProductoDto } from './dto/create-producto.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
 import { UpdateProductoDto } from './dto/update-producto.dto';
 import { Producto } from './producto.entity';
+import { CloudinaryService } from './cloudinary.service';
 
 const esDuplicado = (error: unknown) =>
   (error as { code?: string }).code === '23505';
@@ -25,6 +26,7 @@ export class ProductosService {
     private readonly categorias: Repository<Categoria>,
     @InjectRepository(Proveedor)
     private readonly proveedores: Repository<Proveedor>,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async findAll(filtros: ListarProductosDto) {
@@ -124,6 +126,52 @@ export class ProductosService {
       }
       throw error;
     }
+    return this.findOne(id);
+  }
+
+
+  async subirImagen(id: number, archivo: { buffer: Buffer; mimetype: string; size: number; originalname: string }) {
+    const producto = await this.findOne(id);
+    if (!archivo) throw new BadRequestException('Selecciona una imagen');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.mimetype)) {
+      throw new BadRequestException('La imagen debe estar en formato JPG, PNG o WEBP');
+    }
+    if (archivo.size > 5 * 1024 * 1024) {
+      throw new BadRequestException('La imagen no puede superar los 5 MB');
+    }
+    const bytes = archivo.buffer;
+    const esJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    const esPng = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const esWebp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+    if (!esJpeg && !esPng && !esWebp) {
+      throw new BadRequestException('El archivo no contiene una imagen JPG, PNG o WEBP válida');
+    }
+
+    const nuevaImagen = await this.cloudinary.subirImagen(
+      archivo,
+      `producto-${producto.id}-${Date.now()}`,
+    );
+    const imagenAnterior = producto.imagenPublicId;
+    try {
+      await this.repo.update(id, {
+        imagenUrl: nuevaImagen.url,
+        imagenPublicId: nuevaImagen.publicId,
+      });
+    } catch (error) {
+      await this.cloudinary.eliminarImagen(nuevaImagen.publicId).catch(() => undefined);
+      throw error;
+    }
+    if (imagenAnterior) {
+      await this.cloudinary.eliminarImagen(imagenAnterior).catch(() => undefined);
+    }
+    return this.findOne(id);
+  }
+
+  async quitarImagen(id: number) {
+    const producto = await this.findOne(id);
+    if (!producto.imagenPublicId) return producto;
+    await this.repo.update(id, { imagenUrl: null, imagenPublicId: null });
+    await this.cloudinary.eliminarImagen(producto.imagenPublicId).catch(() => undefined);
     return this.findOne(id);
   }
 

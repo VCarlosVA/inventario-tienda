@@ -5,6 +5,19 @@ export interface Usuario {
     correo: string;
     rol: Rol;
 }
+export interface UsuarioAdministracion extends Usuario {
+    bloqueadoHasta?: string | null;
+    eliminadoEn?: string | null;
+}
+export interface RegistroBitacora {
+    id: number;
+    usuarioId: number;
+    correo: string;
+    evento: 'ingreso' | 'salida';
+    ip: string;
+    navegador: string;
+    creadoEn: string;
+}
 export interface Sesion {
     access_token: string;
     tipo: string;
@@ -36,6 +49,7 @@ export interface Producto {
     codigo: string;
     nombre: string;
     descripcion?: string;
+    imagenUrl?: string | null;
     categoriaId: number;
     proveedorId: number;
     categoria?: Categoria;
@@ -48,6 +62,7 @@ export interface Producto {
 }
 export interface Movimiento {
     id: number;
+    productoId?: number;
     tipo: 'entrada' | 'salida';
     motivo: string;
     cantidad: number;

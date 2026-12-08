@@ -5,6 +5,7 @@ import { authApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { useAuth } from '../context/AuthContext';
 import MedidorPassword from '../components/MedidorPassword';
+import CampoPassword from '../components/CampoPassword';
 import type { Captcha, Sesion } from '../types';
 function Marco({ children, titulo, sub }: { children: ReactNode; titulo: string; sub: string }) {
     return (
@@ -113,8 +114,7 @@ export function Login() {
                 </label>
                 <label>
                     Contraseña
-                    <input
-                        type="password"
+                    <CampoPassword
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
@@ -214,8 +214,7 @@ export function Registro() {
                 </label>
                 <label>
                     Contraseña
-                    <input
-                        type="password"
+                    <CampoPassword
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         minLength={6}
@@ -227,8 +226,7 @@ export function Registro() {
                 <MedidorPassword password={password} />
                 <label>
                     Confirmar contraseña
-                    <input
-                        type="password"
+                    <CampoPassword
                         value={confirmacion}
                         onChange={(e) => setConfirmacion(e.target.value)}
                         maxLength={72}
@@ -341,8 +339,7 @@ export function Restablecer() {
             <form className="formulario" onSubmit={enviar}>
                 <label>
                     Nueva contraseña
-                    <input
-                        type="password"
+                    <CampoPassword
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         minLength={6}
@@ -354,8 +351,7 @@ export function Restablecer() {
                 <MedidorPassword password={password} />
                 <label>
                     Confirmar contraseña
-                    <input
-                        type="password"
+                    <CampoPassword
                         value={confirmacion}
                         onChange={(e) => setConfirmacion(e.target.value)}
                         maxLength={72}

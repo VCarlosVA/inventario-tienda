@@ -12,6 +12,7 @@ import { ProveedoresModule } from './proveedores/proveedores.module';
 import { MovimientosModule } from './movimientos/movimientos.module';
 import { EstadisticasModule } from './estadisticas/estadisticas.module';
 import { ReportesModule } from './reportes/reportes.module';
+import { VentasModule } from './ventas/ventas.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { ReportesModule } from './reportes/reportes.module';
     MovimientosModule,
     EstadisticasModule,
     ReportesModule,
+    VentasModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowRight, Minus, Plus, RefreshCw } from 'lucide-react';
 import { movimientosApi, productosApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { Boton, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
 import Paginacion from '../components/Paginacion';
+import SelectorProducto from '../components/SelectorProducto';
+import { useAvisos } from '../context/avisos';
+import { bs } from '../lib/formato';
 import type { Producto, Movimiento } from '../types';
-const motivos: any = {
+
+type Tipo = 'entrada' | 'salida';
+const MOTIVOS: Record<Tipo, [string, string][]> = {
     entrada: [
         ['compra', 'Compra'],
         ['inventario_inicial', 'Inventario inicial'],
@@ -20,49 +26,46 @@ const motivos: any = {
         ['ajuste', 'Ajuste'],
     ],
 };
+const CANTIDAD_MAXIMA = 1_000_000;
+
 export default function Movimientos() {
-    const [datos, setDatos] = useState<Movimiento[]>([]),
-        [productos, P] = useState<Producto[]>([]),
-        [cargando, C] = useState(true),
-        [modal, M] = useState(false),
-        [error, E] = useState(''),
-        [errorLista, setErrorLista] = useState(''),
-        [pagina, setPagina] = useState(1),
-        [limite, setLimite] = useState(20),
-        [total, setTotal] = useState(0),
-        [paginas, setPaginas] = useState(0),
-        [filtroTipo, setFiltroTipo] = useState(''),
-        [filtroMotivo, setFiltroMotivo] = useState(''),
-        [desde, setDesde] = useState(''),
-        [hasta, setHasta] = useState(''),
-        // Cada vez que cambia, se vuelve a pedir el historial (botón de actualizar y tras guardar)
-        [recarga, setRecarga] = useState(0),
-        [form, F] = useState<any>({
-            productoId: '',
-            tipo: 'entrada',
-            motivo: 'compra',
-            cantidad: 1,
-            precioUnitario: '',
-            observacion: '',
-        });
+    const { avisar } = useAvisos();
+    const [params, setParams] = useSearchParams();
+
+    // ---------- Historial ----------
+    const [datos, setDatos] = useState<Movimiento[]>([]);
+    const [cargando, setCargando] = useState(true);
+    const [errorLista, setErrorLista] = useState('');
+    const [pagina, setPagina] = useState(1);
+    const [limite, setLimite] = useState(20);
+    const [total, setTotal] = useState(0);
+    const [paginas, setPaginas] = useState(0);
+    const [filtroTipo, setFiltroTipo] = useState('');
+    const [filtroMotivo, setFiltroMotivo] = useState('');
+    const [filtroProducto, setFiltroProducto] = useState<Producto | null>(null);
+    const [desde, setDesde] = useState('');
+    const [hasta, setHasta] = useState('');
+    // Cada vez que cambia, se vuelve a pedir el historial (botón de actualizar y tras guardar)
+    const [recarga, setRecarga] = useState(0);
     const ultimaPeticion = useRef(0);
+    const filtroProductoId = filtroProducto?.id;
     const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
-    const hayFiltros = filtroTipo !== '' || filtroMotivo !== '' || desde !== '' || hasta !== '';
+    const hayFiltros =
+        filtroTipo !== '' || filtroMotivo !== '' || filtroProducto !== null || desde !== '' || hasta !== '';
     // Motivos del filtro: los del tipo elegido o, sin tipo, todos sin repetir ("ajuste" está en ambos)
-    const opcionesMotivo: string[][] = filtroTipo
-        ? motivos[filtroTipo]
+    const opcionesMotivo: [string, string][] = filtroTipo
+        ? MOTIVOS[filtroTipo as Tipo]
         : [
-              ...motivos.entrada,
-              ...motivos.salida.filter(
-                  (m: string[]) => !motivos.entrada.some((e: string[]) => e[0] === m[0]),
-              ),
+              ...MOTIVOS.entrada,
+              ...MOTIVOS.salida.filter((m) => !MOTIVOS.entrada.some((e) => e[0] === m[0])),
           ];
+
     // El historial se pide al servidor ya filtrado y paginado, nunca completo
     useEffect(() => {
         if (rangoInvalido) return;
         // Si se cambian los filtros rápido, una respuesta vieja no debe pisar a la nueva
         const peticion = ++ultimaPeticion.current;
-        C(true);
+        setCargando(true);
         setErrorLista('');
         movimientosApi
             .listar({
@@ -70,6 +73,7 @@ export default function Movimientos() {
                 limite,
                 tipo: filtroTipo || undefined,
                 motivo: filtroMotivo || undefined,
+                productoId: filtroProductoId,
                 // Fechas de calendario en hora de Bolivia (UTC-4, sin horario de verano)
                 desde: desde ? `${desde}T00:00:00-04:00` : undefined,
                 hasta: hasta ? `${hasta}T23:59:59.999-04:00` : undefined,
@@ -85,29 +89,18 @@ export default function Movimientos() {
                 setDatos(d.datos || []);
                 setTotal(d.total ?? 0);
                 setPaginas(d.paginas ?? 0);
-                C(false);
+                setCargando(false);
             })
             .catch((e) => {
                 if (peticion !== ultimaPeticion.current) return;
                 setErrorLista(mensajeError(e));
-                C(false);
+                setCargando(false);
             });
-    }, [pagina, limite, filtroTipo, filtroMotivo, desde, hasta, rangoInvalido, recarga]);
-    // Productos para elegir en el formulario de registro (el stock se actualiza tras cada movimiento)
-    async function cargarProductos() {
-        try {
-            const r = await productosApi.listar({ pagina: 1, limite: 100 });
-            P(r.data.datos || []);
-        } catch (e) {
-            setErrorLista(mensajeError(e));
-        }
-    }
-    useEffect(() => {
-        void cargarProductos();
-    }, []);
+    }, [pagina, limite, filtroTipo, filtroMotivo, filtroProductoId, desde, hasta, rangoInvalido, recarga]);
+
     function cambiarFiltroTipo(tipo: string) {
         setFiltroTipo(tipo);
-        if (tipo && filtroMotivo && !motivos[tipo].some((m: string[]) => m[0] === filtroMotivo)) {
+        if (tipo && filtroMotivo && !MOTIVOS[tipo as Tipo].some((m) => m[0] === filtroMotivo)) {
             setFiltroMotivo('');
         }
         setPagina(1);
@@ -115,49 +108,167 @@ export default function Movimientos() {
     function limpiarFiltros() {
         setFiltroTipo('');
         setFiltroMotivo('');
+        setFiltroProducto(null);
         setDesde('');
         setHasta('');
         setPagina(1);
     }
-    function cambiarTipo(tipo: string) {
-        F((f: any) => ({ ...f, tipo, motivo: motivos[tipo][0][0] }));
+
+    // ---------- Formulario de registro ----------
+    const [modal, setModal] = useState(false);
+    const [producto, setProducto] = useState<Producto | null>(null);
+    const [tipo, setTipo] = useState<Tipo>('salida');
+    const [motivo, setMotivo] = useState('venta');
+    const [cantidad, setCantidad] = useState('1');
+    const [precio, setPrecio] = useState('');
+    const [observacion, setObservacion] = useState('');
+    const [errorForm, setErrorForm] = useState('');
+    const [guardando, setGuardando] = useState(false);
+    // Al cambiar, el buscador de producto se reinicia y recupera el cursor
+    const [reinicio, setReinicio] = useState(0);
+    const [registrados, setRegistrados] = useState(0);
+    const cantidadRef = useRef<HTMLInputElement>(null);
+    const productoId = producto?.id ?? null;
+
+    const cantidadNum = Number(cantidad);
+    const cantidadValida =
+        cantidad.trim() !== '' &&
+        Number.isInteger(cantidadNum) &&
+        cantidadNum >= 1 &&
+        cantidadNum <= CANTIDAD_MAXIMA;
+    const excede = tipo === 'salida' && producto !== null && cantidadValida && cantidadNum > producto.stock;
+    const stockDespues =
+        producto && cantidadValida && !excede
+            ? tipo === 'entrada'
+                ? producto.stock + cantidadNum
+                : producto.stock - cantidadNum
+            : null;
+    const quedaBajo = producto !== null && stockDespues !== null && stockDespues <= producto.stockMinimo;
+    const requiereObservacion = motivo === 'ajuste' || motivo === 'merma';
+    const precioDefecto = producto ? (tipo === 'entrada' ? producto.precioCompra : producto.precioVenta) : null;
+    const precioNum = precio.trim() === '' ? undefined : Number(precio);
+    const precioValido = precioNum === undefined || (Number.isFinite(precioNum) && precioNum >= 0);
+    const puedeGuardar =
+        producto !== null &&
+        cantidadValida &&
+        !excede &&
+        precioValido &&
+        (!requiereObservacion || observacion.trim() !== '') &&
+        !guardando;
+
+    // Al elegir un producto, el cursor pasa solo a la cantidad
+    useEffect(() => {
+        if (modal && productoId !== null) {
+            cantidadRef.current?.focus();
+            cantidadRef.current?.select();
+        }
+    }, [modal, productoId]);
+
+    const abrirModal = useCallback((productoInicial: Producto | null = null) => {
+        setProducto(productoInicial);
+        setTipo('salida');
+        setMotivo('venta');
+        setCantidad('1');
+        setPrecio('');
+        setObservacion('');
+        setErrorForm('');
+        setRegistrados(0);
+        setReinicio((n) => n + 1);
+        setModal(true);
+    }, []);
+
+    // Acceso directo desde Productos: /movimientos?producto=ID abre el formulario con ese producto
+    const productoParam = params.get('producto');
+    const paramAtendido = useRef<string | null>(null);
+    useEffect(() => {
+        if (!productoParam) {
+            paramAtendido.current = null;
+            return;
+        }
+        if (paramAtendido.current === productoParam) return;
+        paramAtendido.current = productoParam;
+        // Se limpia la URL para que al recargar la página no se vuelva a abrir
+        setParams({}, { replace: true });
+        const id = Number(productoParam);
+        if (!Number.isInteger(id) || id < 1) {
+            avisar('error', 'El producto indicado no es válido.');
+            return;
+        }
+        productosApi
+            .obtener(id)
+            .then((r) => abrirModal(r.data))
+            .catch((e) => avisar('error', mensajeError(e)));
+    }, [productoParam, setParams, avisar, abrirModal]);
+
+    function cambiarTipo(nuevo: Tipo) {
+        setTipo(nuevo);
+        setMotivo(MOTIVOS[nuevo][0][0]);
+        setPrecio('');
+        setErrorForm('');
     }
-    async function guardar(e: FormEvent) {
-        e.preventDefault();
-        E('');
+    function ajustarCantidad(delta: number) {
+        const actual = Number.isInteger(cantidadNum) ? cantidadNum : 0;
+        setCantidad(String(Math.min(CANTIDAD_MAXIMA, Math.max(1, actual + delta))));
+    }
+    // Tras un error el stock pudo haber cambiado (otra persona vendió): se actualiza el producto elegido
+    async function refrescarProducto(id: number) {
         try {
-            await movimientosApi.crear({
-                ...form,
-                productoId: Number(form.productoId),
-                cantidad: Number(form.cantidad),
-                precioUnitario:
-                    form.precioUnitario === '' ? undefined : Number(form.precioUnitario),
-                observacion: form.observacion || undefined,
-            });
-            M(false);
-            F({
-                productoId: '',
-                tipo: 'entrada',
-                motivo: 'compra',
-                cantidad: 1,
-                precioUnitario: '',
-                observacion: '',
-            });
-            setPagina(1);
-            setRecarga((n) => n + 1);
-            await cargarProductos();
-        } catch (e) {
-            E(mensajeError(e));
+            const r = await productosApi.obtener(id);
+            setProducto(r.data);
+        } catch {
+            avisar('aviso', 'No se pudo actualizar el stock del producto.');
         }
     }
-    const requiere = ['ajuste', 'merma'].includes(form.motivo);
+
+    async function guardar(e: FormEvent) {
+        e.preventDefault();
+        if (!producto || !puedeGuardar) return;
+        setErrorForm('');
+        setGuardando(true);
+        try {
+            const r = await movimientosApi.crear({
+                productoId: producto.id,
+                tipo,
+                motivo,
+                cantidad: cantidadNum,
+                precioUnitario: precioNum,
+                observacion: observacion.trim() || undefined,
+            });
+            const resultante: number = r.data.movimiento?.stockResultante ?? stockDespues ?? 0;
+            avisar(
+                'exito',
+                `${tipo === 'entrada' ? 'Entrada' : 'Salida'} registrada: ${cantidadNum} de ${producto.nombre}. Stock ahora: ${resultante}.`,
+            );
+            if (r.data.alertaStockBajo) {
+                avisar(
+                    'aviso',
+                    `Stock bajo: de ${producto.nombre} quedan ${resultante} (mínimo ${producto.stockMinimo}).`,
+                );
+            }
+            // El formulario sigue abierto para registrar otro movimiento seguido
+            setProducto(null);
+            setCantidad('1');
+            setPrecio('');
+            setObservacion('');
+            setRegistrados((n) => n + 1);
+            setReinicio((n) => n + 1);
+            setPagina(1);
+            setRecarga((n) => n + 1);
+        } catch (err) {
+            setErrorForm(mensajeError(err));
+            void refrescarProducto(producto.id);
+        } finally {
+            setGuardando(false);
+        }
+    }
+
     return (
         <>
             <Encabezado
                 titulo="Movimientos de stock"
                 descripcion="Registra entradas y salidas. El historial es permanente."
                 accion={
-                    <Boton onClick={() => M(true)}>
+                    <Boton onClick={() => abrirModal()}>
                         <Plus size={17} /> Registrar movimiento
                     </Boton>
                 }
@@ -169,12 +280,26 @@ export default function Movimientos() {
                     <button
                         className="icon-btn"
                         title="Actualizar"
+                        aria-label="Actualizar"
                         onClick={() => setRecarga((n) => n + 1)}
                     >
                         <RefreshCw size={17} />
                     </button>
                 </div>
                 <div className="filtros">
+                    <div className="filtro-producto">
+                        <span className="campo-etiqueta">Producto</span>
+                        <SelectorProducto
+                            producto={filtroProducto}
+                            onChange={(p) => {
+                                setFiltroProducto(p);
+                                setPagina(1);
+                            }}
+                            placeholder="Todos los productos"
+                            etiqueta="Filtrar por producto"
+                            etiquetaQuitar="Quitar"
+                        />
+                    </div>
                     <label>
                         Tipo
                         <select value={filtroTipo} onChange={(e) => cambiarFiltroTipo(e.target.value)}>
@@ -263,8 +388,15 @@ export default function Movimientos() {
                                     <tr key={m.id}>
                                         <td>{new Date(m.creadoEn).toLocaleString('es-BO')}</td>
                                         <td>
-                                            {m.producto?.nombre ||
-                                                `Producto #${(m as any).productoId}`}
+                                            {m.producto ? (
+                                                <>
+                                                    <strong>{m.producto.nombre}</strong>
+                                                    <br />
+                                                    <small className="ayuda">{m.producto.codigo}</small>
+                                                </>
+                                            ) : (
+                                                `Producto #${m.productoId ?? '—'}`
+                                            )}
                                         </td>
                                         <td>
                                             <span
@@ -299,87 +431,172 @@ export default function Movimientos() {
                 />
             </div>
             {modal && (
-                <Modal titulo="Registrar movimiento" cerrar={() => M(false)}>
-                    <form className="formulario modal-form" onSubmit={guardar}>
-                        <label>
-                            Producto
-                            <select
-                                required
-                                value={form.productoId}
-                                onChange={(e) => F({ ...form, productoId: e.target.value })}
-                            >
-                                <option value="">Seleccionar producto...</option>
-                                {productos.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.codigo} — {p.nombre} (stock: {p.stock})
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <div className="form-grid">
-                            <label>
-                                Tipo
-                                <select
-                                    value={form.tipo}
-                                    onChange={(e) => cambiarTipo(e.target.value)}
+                <Modal titulo="Registrar movimiento" cerrar={() => setModal(false)}>
+                    <form className="formulario modal-form" onSubmit={guardar} noValidate>
+                        <div className="campo">
+                            <span className="campo-etiqueta">Producto</span>
+                            <SelectorProducto
+                                key={reinicio}
+                                producto={producto}
+                                onChange={(p) => {
+                                    setProducto(p);
+                                    setErrorForm('');
+                                }}
+                                autoFocus
+                            />
+                        </div>
+                        <div className="campo">
+                            <span className="campo-etiqueta">Tipo de movimiento</span>
+                            <div className="segmentado" role="group" aria-label="Tipo de movimiento">
+                                <button
+                                    type="button"
+                                    aria-pressed={tipo === 'salida'}
+                                    className={tipo === 'salida' ? 'activo salida' : ''}
+                                    onClick={() => cambiarTipo('salida')}
                                 >
-                                    <option value="entrada">Entrada</option>
-                                    <option value="salida">Salida</option>
-                                </select>
-                            </label>
+                                    Salida
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={tipo === 'entrada'}
+                                    className={tipo === 'entrada' ? 'activo entrada' : ''}
+                                    onClick={() => cambiarTipo('entrada')}
+                                >
+                                    Entrada
+                                </button>
+                            </div>
+                        </div>
+                        <div className="form-grid">
                             <label>
                                 Motivo
                                 <select
-                                    value={form.motivo}
-                                    onChange={(e) => F({ ...form, motivo: e.target.value })}
+                                    value={motivo}
+                                    onChange={(e) => {
+                                        setMotivo(e.target.value);
+                                        setErrorForm('');
+                                    }}
                                 >
-                                    {motivos[form.tipo].map((m: string[]) => (
+                                    {MOTIVOS[tipo].map((m) => (
                                         <option key={m[0]} value={m[0]}>
                                             {m[1]}
                                         </option>
                                     ))}
                                 </select>
                             </label>
-                            <label>
-                                Cantidad
-                                <input
-                                    type="number"
-                                    min="1"
-                                    max="1000000"
-                                    step="1"
-                                    value={form.cantidad}
-                                    onChange={(e) => F({ ...form, cantidad: e.target.value })}
-                                    required
-                                />
-                            </label>
-                            <label>
-                                Precio unitario (opcional)
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={form.precioUnitario}
-                                    onChange={(e) => F({ ...form, precioUnitario: e.target.value })}
-                                />
-                            </label>
+                            <div className="campo">
+                                <label htmlFor="mov-cantidad" className="campo-etiqueta">
+                                    Cantidad
+                                </label>
+                                <div className="cantidad-control">
+                                    <button
+                                        type="button"
+                                        aria-label="Restar uno"
+                                        disabled={!cantidadValida || cantidadNum <= 1}
+                                        onClick={() => ajustarCantidad(-1)}
+                                    >
+                                        <Minus size={17} />
+                                    </button>
+                                    <input
+                                        id="mov-cantidad"
+                                        ref={cantidadRef}
+                                        type="number"
+                                        inputMode="numeric"
+                                        min={1}
+                                        max={CANTIDAD_MAXIMA}
+                                        step={1}
+                                        value={cantidad}
+                                        aria-invalid={excede || (cantidad !== '' && !cantidadValida)}
+                                        onChange={(e) => {
+                                            setCantidad(e.target.value);
+                                            setErrorForm('');
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label="Sumar uno"
+                                        onClick={() => ajustarCantidad(1)}
+                                    >
+                                        <Plus size={17} />
+                                    </button>
+                                </div>
+                            </div>
                         </div>
-                        {requiere && (
+                        {cantidad !== '' && !cantidadValida && (
+                            <span className="texto-error">Indica una cantidad entera de 1 en adelante.</span>
+                        )}
+                        {excede && producto && (
+                            <span className="texto-error" role="alert">
+                                Solo hay {producto.stock} {producto.unidad} de {producto.nombre}.
+                            </span>
+                        )}
+                        {producto && (
+                            <div
+                                className={`vista-stock ${excede ? 'vista-error' : quedaBajo ? 'vista-bajo' : ''}`}
+                                role="status"
+                            >
+                                <span>
+                                    Stock actual <strong>{producto.stock}</strong>
+                                </span>
+                                {stockDespues !== null && (
+                                    <>
+                                        <ArrowRight size={16} aria-hidden="true" />
+                                        <span>
+                                            Quedará <strong>{stockDespues}</strong>
+                                        </span>
+                                        {quedaBajo && <span>(en o bajo el mínimo de {producto.stockMinimo})</span>}
+                                    </>
+                                )}
+                            </div>
+                        )}
+                        <label>
+                            Precio unitario (Bs)
+                            <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                inputMode="decimal"
+                                value={precio}
+                                placeholder={precioDefecto !== null ? precioDefecto.toFixed(2) : 'Opcional'}
+                                aria-invalid={!precioValido}
+                                onChange={(e) => setPrecio(e.target.value)}
+                            />
+                            <span className="ayuda">
+                                {precioDefecto !== null
+                                    ? `Si lo dejas vacío se usa ${bs(precioDefecto)} (precio de ${tipo === 'entrada' ? 'compra' : 'venta'}).`
+                                    : 'Si lo dejas vacío se usa el precio del producto.'}
+                            </span>
+                        </label>
+                        {requiereObservacion && (
                             <label>
                                 Observación (obligatoria)
                                 <textarea
                                     maxLength={255}
-                                    value={form.observacion}
-                                    onChange={(e) => F({ ...form, observacion: e.target.value })}
-                                    required
+                                    value={observacion}
+                                    onChange={(e) => setObservacion(e.target.value)}
                                 />
                             </label>
                         )}
-                        {error && <div className="alerta error">{error}</div>}
+                        {errorForm && (
+                            <div className="alerta error" role="alert">
+                                {errorForm}
+                            </div>
+                        )}
                         <div className="modal-acciones">
-                            <Boton kind="secundario" onClick={() => M(false)}>
-                                Cancelar
+                            {registrados > 0 && (
+                                <span className="ayuda modal-contador">
+                                    Registrados en esta ventana: {registrados}
+                                </span>
+                            )}
+                            <Boton kind="secundario" onClick={() => setModal(false)}>
+                                Cerrar
                             </Boton>
-                            <Boton type="submit">Registrar</Boton>
+                            <Boton type="submit" disabled={!puedeGuardar}>
+                                {guardando
+                                    ? 'Registrando...'
+                                    : tipo === 'entrada'
+                                      ? 'Registrar entrada'
+                                      : 'Registrar salida'}
+                            </Boton>
                         </div>
                     </form>
                 </Modal>

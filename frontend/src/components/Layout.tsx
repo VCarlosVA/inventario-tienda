@@ -3,7 +3,6 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
     Activity,
     Boxes,
-    ChartNoAxesCombined,
     ClipboardList,
     FileText,
     Folder,
@@ -28,6 +27,7 @@ const enlaces = [
     { to: '/categorias', label: 'Categorías', icon: Folder },
     { to: '/proveedores', label: 'Proveedores', icon: Truck },
     { to: '/movimientos', label: 'Movimientos', icon: Activity },
+    { to: '/ventas', label: 'Ventas', icon: ShoppingBasket },
     { to: '/reportes', label: 'Reportes', icon: FileText },
 ];
 export default function Layout() {
@@ -47,8 +47,8 @@ export default function Layout() {
                         <Boxes size={22} />
                     </div>
                     <div className="marca-texto">
-                        <strong>INVENTARIO</strong>
-                        <small>GESTIÓN DE TIENDITA</small>
+                        <strong>CV-INFORMATICA</strong>
+                        <small>CONTROL DE INVENTARIO</small>
                     </div>
                     <button className="icon-btn movil-cerrar" onClick={() => setAbierto(false)}>
                         <X />
@@ -118,9 +118,10 @@ export default function Layout() {
                     </div>
                     <div className="topbar-der">
                         <button
-                            className="icon-btn"
+                            className="icon-btn theme-toggle"
                             onClick={alternar}
-                            title={tema === 'claro' ? 'Activar modo oscuro' : 'Activar modo claro'}
+                            title={tema === 'claro' ? 'Activar modo nocturno' : 'Activar vista de día'}
+                            aria-label={tema === 'claro' ? 'Activar modo nocturno' : 'Activar vista de día'}
                         >
                             {tema === 'claro' ? <Moon size={19} /> : <Sun size={19} />}
                         </button>

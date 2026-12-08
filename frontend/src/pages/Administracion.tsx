@@ -1,27 +1,35 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pencil, RefreshCw, Trash2, Unlock, UserPlus } from 'lucide-react';
 import { adminApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { Boton, Cargando, Encabezado, Vacio } from '../components/UI';
 import Modal from '../components/Modal';
 import MedidorPassword from '../components/MedidorPassword';
+import CampoPassword from '../components/CampoPassword';
 import Paginacion from '../components/Paginacion';
+import { useConfirmacion } from '../hooks/useConfirmacion';
+import { useAvisos } from '../context/avisos';
+import type { UsuarioAdministracion, RegistroBitacora, Usuario } from '../types';
+
+type FormularioUsuario = { nombre: string; correo: string; password: string; rol: Usuario['rol'] };
 // El backend deja "bloqueadoHasta" con fecha aunque el bloqueo ya haya terminado
 // (se limpia en el siguiente intento de ingreso). Solo está bloqueado si esa fecha es futura.
 function bloqueadoVigente(u: { bloqueadoHasta?: string | null }): boolean {
     return !!u.bloqueadoHasta && new Date(u.bloqueadoHasta).getTime() > Date.now();
 }
 export function Usuarios() {
-    const [datos, D] = useState<any[]>([]),
+    const { confirmar, dialogo } = useConfirmacion();
+    const { avisar } = useAvisos();
+    const [datos, D] = useState<UsuarioAdministracion[]>([]),
         [cargando, C] = useState(true),
         [error, E] = useState(''),
         [modal, M] = useState(false),
-        [editando, ED] = useState<any>(null),
+        [editando, ED] = useState<UsuarioAdministracion | null>(null),
         [errorModal, setErrorModal] = useState(''),
         [guardando, setGuardando] = useState(false),
         [verEliminados, setVerEliminados] = useState(false),
-        [form, F] = useState<any>({ nombre: '', correo: '', password: '', rol: 'vendedor' });
-    async function cargar() {
+        [form, F] = useState<FormularioUsuario>({ nombre: '', correo: '', password: '', rol: 'vendedor' });
+    const cargar = useCallback(async () => {
         C(true);
         try {
             const r = verEliminados
@@ -33,22 +41,26 @@ export function Usuarios() {
         } finally {
             C(false);
         }
-    }
+    }, [verEliminados]);
     useEffect(() => {
         void cargar();
-    }, [verEliminados]);
+    }, [cargar]);
     async function crear(e: FormEvent) {
         e.preventDefault();
         setErrorModal('');
         setGuardando(true);
         try {
-            if (editando)
+            if (editando) {
                 await adminApi.editarUsuario(editando.id, {
                     nombre: form.nombre,
                     correo: form.correo,
                     rol: form.rol,
                 });
-            else await adminApi.crearUsuario(form);
+                avisar('exito', `Los datos de ${form.nombre} se actualizaron correctamente.`);
+            } else {
+                await adminApi.crearUsuario(form);
+                avisar('exito', `El usuario ${form.nombre} se creó correctamente.`);
+            }
             M(false);
             ED(null);
             F({ nombre: '', correo: '', password: '', rol: 'vendedor' });
@@ -60,18 +72,20 @@ export function Usuarios() {
             setGuardando(false);
         }
     }
-    function editar(u: any) {
+    function editar(u: UsuarioAdministracion) {
         setErrorModal('');
         ED(u);
         F({ nombre: u.nombre, correo: u.correo, rol: u.rol, password: '' });
         M(true);
     }
-    async function accion(fn: () => Promise<any>) {
+    async function accion(fn: () => Promise<unknown>): Promise<boolean> {
         try {
             await fn();
             await cargar();
+            return true;
         } catch (e) {
             E(mensajeError(e));
+            return false;
         }
     }
     return (
@@ -176,10 +190,12 @@ export function Usuarios() {
                                                         className="accion-btn rojo"
                                                         title="Eliminar"
                                                         onClick={() =>
-                                                            confirm(`¿Eliminar a ${u.nombre}?`) &&
-                                                            void accion(() =>
-                                                                adminApi.eliminarUsuario(u.id),
-                                                            )
+                                                            void (async () => {
+                                                                if (await confirmar(`¿Deseas eliminar al usuario ${u.nombre}?`)) {
+                                                                    const eliminado = await accion(() => adminApi.eliminarUsuario(u.id));
+                                                                    if (eliminado) avisar('exito', `El usuario ${u.nombre} se eliminó correctamente.`);
+                                                                }
+                                                            })()
                                                         }
                                                     >
                                                         <Trash2 size={16} />
@@ -222,8 +238,7 @@ export function Usuarios() {
                         {!editando && (
                             <label>
                                 Contraseña
-                                <input
-                                    type="password"
+                                <CampoPassword
                                     value={form.password}
                                     onChange={(e) => F({ ...form, password: e.target.value })}
                                     minLength={6}
@@ -238,7 +253,7 @@ export function Usuarios() {
                             Rol
                             <select
                                 value={form.rol}
-                                onChange={(e) => F({ ...form, rol: e.target.value })}
+                                onChange={(e) => F({ ...form, rol: e.target.value as Usuario['rol'] })}
                             >
                                 <option value="vendedor">Vendedor</option>
                                 <option value="administrador">Administrador</option>
@@ -256,12 +271,13 @@ export function Usuarios() {
                     </form>
                 </Modal>
             )}
+            {dialogo}
         </>
     );
 }
 export function Bitacora() {
-    const [datos, setDatos] = useState<any[]>([]);
-    const [usuarios, setUsuarios] = useState<any[]>([]);
+    const [datos, setDatos] = useState<RegistroBitacora[]>([]);
+    const [usuarios, setUsuarios] = useState<Usuario[]>([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState('');
     const [evento, setEvento] = useState('');

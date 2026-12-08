@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
+import axios, { type AxiosResponse } from 'axios';
 import { Download, FileText } from 'lucide-react';
 import { categoriasApi, proveedoresApi, reportesApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { Encabezado, Boton } from '../components/UI';
 import { useEffect } from 'react';
 import type { Categoria, Proveedor } from '../types';
-async function descargar(promise: Promise<any>, nombre: string) {
+import { useAvisos } from '../context/avisos';
+async function descargar(promise: Promise<AxiosResponse<Blob>>, nombre: string) {
     const r = await promise;
     const url = URL.createObjectURL(r.data);
     const a = document.createElement('a');
@@ -15,6 +17,7 @@ async function descargar(promise: Promise<any>, nombre: string) {
     URL.revokeObjectURL(url);
 }
 export default function Reportes() {
+    const { avisar } = useAvisos();
     const [cats, C] = useState<Categoria[]>([]),
         [provs, P] = useState<Proveedor[]>([]),
         [cat, SC] = useState(''),
@@ -47,6 +50,7 @@ export default function Reportes() {
                 }),
                 'reporte-inventario.pdf',
             );
+            avisar('exito', 'El reporte de inventario se descargó correctamente.');
         } catch (e) {
             E(await errorBlob(e));
         } finally {
@@ -79,21 +83,29 @@ export default function Reportes() {
                 }),
                 'reporte-movimientos.pdf',
             );
+            avisar('exito', 'El reporte de movimientos se descargó correctamente.');
         } catch (e) {
             E(await errorBlob(e));
         } finally {
             L(false);
         }
     }
-    async function errorBlob(e: any) {
+    async function errorBlob(error: unknown): Promise<string> {
         try {
-            if (e.response?.data instanceof Blob) {
-                const t = await e.response.data.text();
-                const j = JSON.parse(t);
-                return Array.isArray(j.message) ? j.message.join('. ') : j.message || t;
+            if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+                const texto = await error.response.data.text();
+                const respuesta: unknown = JSON.parse(texto);
+                if (typeof respuesta === 'object' && respuesta !== null && 'message' in respuesta) {
+                    const mensaje = respuesta.message;
+                    if (Array.isArray(mensaje)) return mensaje.map(String).join('. ');
+                    if (typeof mensaje === 'string' && mensaje.length > 0) return mensaje;
+                }
+                return texto;
             }
-        } catch {}
-        return mensajeError(e);
+        } catch {
+            // Si el cuerpo no es JSON válido, se conserva el mensaje HTTP original.
+        }
+        return mensajeError(error);
     }
     return (
         <>
