@@ -26,8 +26,13 @@ import { VentasModule } from './ventas/ventas.module';
         username: config.get<string>('DB_USER'),
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
+        ssl:
+          config.get<string>('DB_SSL') === 'true'
+            ? { rejectUnauthorized: false }
+            : false,
         autoLoadEntities: true,
-        synchronize: true, // solo para desarrollo
+        // true solo en desarrollo local; en producción se define DB_SYNCHRONIZE=false
+        synchronize: config.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
       }),
     }),
     CategoriasModule,
