@@ -395,11 +395,7 @@ export default function Movimientos() {
                                                     <small className="ayuda">{m.producto.codigo}</small>
                                                 </>
                                             ) : (
-<<<<<<< HEAD
                                                 `Producto #${m.productoId ?? '—'}`
-=======
-                                                `Producto #${(m as any).productoId}`
->>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
                                             )}
                                         </td>
                                         <td>

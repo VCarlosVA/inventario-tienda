@@ -7,11 +7,7 @@ import { Encabezado, Boton } from '../components/UI';
 import { useEffect } from 'react';
 import type { Categoria, Proveedor } from '../types';
 import { useAvisos } from '../context/avisos';
-<<<<<<< HEAD
 async function descargar(promise: Promise<AxiosResponse<Blob>>, nombre: string) {
-=======
-async function descargar(promise: Promise<any>, nombre: string) {
->>>>>>> 24d09d6789e10f2db59345aeae8763ac8e430f2b
     const r = await promise;
     const url = URL.createObjectURL(r.data);
     const a = document.createElement('a');
