@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventario-config
+  namespace: inventario
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: inventario_db
+  DB_SYNCHRONIZE: "false"
+  PORT: "3000"
+  NODE_ENV: production
+  FRONTEND_URL: http://localhost:30080
+  JWT_EXPIRES_IN_SECONDS: "86400"
+  CLOUDINARY_FOLDER: inventario/productos
+  MAIL_PORT: "465"
