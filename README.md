@@ -4,7 +4,8 @@ Aplicación web para gestionar productos, categorías, proveedores y movimientos
 de stock, con reportes, estadísticas y autenticación segura con roles.
 
 **Autor:** Carlos Vicente Vargas Arcaya
-**Plataforma:** CV-INFORMATICA
+**Sistema:** TiendaManager
+**Negocio:** Tiendita Vicky
 
 ## Stack
 - Frontend: React

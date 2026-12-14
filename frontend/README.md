@@ -1,6 +1,6 @@
 # Frontend — Sistema de Control de Inventario
 
-Frontend React + TypeScript para el backend NestJS del proyecto CV Informática.
+Frontend React + TypeScript para el backend NestJS del sistema TiendaManager para Tiendita Vicky.
 
 ## Requisitos
 - Node.js 24.x (tu versión 24.11.1 es compatible).

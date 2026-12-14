@@ -1,4 +1,4 @@
-# Infraestructura Docker y Kubernetes — CV-INFORMATICA
+# Infraestructura Docker y Kubernetes — TiendaManager
 
 Esta configuración conserva la aplicación React + NestJS + PostgreSQL. No cambia módulos ni entidades del negocio.
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Store, RefreshCw, ShieldCheck } from 'lucide-react';
 import { authApi } from '../api/api';
 import { mensajeError } from '../api/cliente';
 import { useAuth } from '../context/AuthContext';
@@ -11,17 +11,20 @@ function Marco({ children, titulo, sub }: { children: ReactNode; titulo: string;
     return (
         <div className="auth-page">
             <div className="auth-card">
+                <Link to="/" className="auth-volver">
+                    <ArrowLeft size={15} /> Volver a la página de inicio
+                </Link>
                 <div className="auth-logo">
                     <div className="marca-icono">
-                        <Boxes />
+                        <Store />
                     </div>
-                    <strong>CV INVENTARIO</strong>
+                    <strong>TiendaManager</strong>
                 </div>
                 <h1>{titulo}</h1>
                 <p className="auth-sub">{sub}</p>
                 {children}
                 <div className="auth-pie">
-                    <ShieldCheck size={15} /> Acceso seguro · CV Informática
+                    <ShieldCheck size={15} /> Acceso seguro · Tiendita Vicky
                 </div>
             </div>
         </div>
@@ -84,7 +87,7 @@ export function Login() {
                 captchaTexto,
             });
             iniciar(r.data as Sesion);
-            nav('/');
+            nav('/panel');
         } catch (err) {
             const respuesta = (err as { response?: RespuestaLogin }).response;
             const segundos = respuesta?.data?.segundosRestantes;
@@ -149,9 +152,6 @@ export function Login() {
             </form>
             <div className="auth-links">
                 <Link to="/olvide-password">¿Olvidaste tu contraseña?</Link>
-                <span>
-                    ¿No tienes cuenta? <Link to="/registro">Regístrate</Link>
-                </span>
             </div>
         </Marco>
     );

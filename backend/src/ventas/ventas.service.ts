@@ -104,7 +104,7 @@ export class VentasService {
     const doc = new PDFDocument({
       size: 'A4',
       margin: 48,
-      info: { Title: `Comprobante ${venta.numero}`, Author: 'CV-INFORMATICA' },
+      info: { Title: `Comprobante ${venta.numero}`, Author: 'TiendaManager' },
     });
     const partes: Buffer[] = [];
     const buffer = await new Promise<Buffer>((resolve, reject) => {
@@ -124,7 +124,7 @@ export class VentasService {
         doc.moveDown(0.6);
       };
 
-      doc.fillColor('#142b4d').font('Helvetica-Bold').fontSize(23).text('CV-INFORMATICA');
+      doc.fillColor('#142b4d').font('Helvetica-Bold').fontSize(23).text('TiendaManager');
       doc.moveDown(0.2).font('Helvetica-Bold').fontSize(15).text('COMPROBANTE DE VENTA');
       doc.moveDown(0.35).font('Helvetica').fontSize(9).fillColor('#64748b')
         .text('Documento interno de la tienda. No válido como factura fiscal del SIN.');
@@ -142,7 +142,7 @@ export class VentasService {
         const alto = Math.max(18, doc.heightOfString(`${detalle.nombreProducto} (${detalle.codigoProducto})`, { width: 225 }));
         if (doc.y + alto + 55 > doc.page.height - doc.page.margins.bottom) {
           doc.addPage();
-          doc.font('Helvetica-Bold').fontSize(11).fillColor('#142b4d').text(`CV-INFORMATICA · ${venta.numero}`);
+          doc.font('Helvetica-Bold').fontSize(11).fillColor('#142b4d').text(`TiendaManager · ${venta.numero}`);
           doc.moveDown(0.8);
           dibujarEncabezadoTabla();
         }

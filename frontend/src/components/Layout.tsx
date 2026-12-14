@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
     Activity,
-    Boxes,
+    Store,
     ClipboardList,
     FileText,
     Folder,
@@ -22,7 +22,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTema } from '../context/ThemeContext';
 const enlaces = [
-    { to: '/', label: 'Panel principal', icon: LayoutDashboard },
+    { to: '/panel', label: 'Panel principal', icon: LayoutDashboard },
     { to: '/productos', label: 'Productos', icon: Package },
     { to: '/categorias', label: 'Categorías', icon: Folder },
     { to: '/proveedores', label: 'Proveedores', icon: Truck },
@@ -44,11 +44,11 @@ export default function Layout() {
             <aside className={`sidebar ${abierto ? 'sidebar-abierta' : ''}`}>
                 <div className="marca">
                     <div className="marca-icono">
-                        <Boxes size={22} />
+                        <Store size={22} />
                     </div>
                     <div className="marca-texto">
-                        <strong>CV-INFORMATICA</strong>
-                        <small>CONTROL DE INVENTARIO</small>
+                        <strong>TiendaManager</strong>
+                        <small>TIENDITA VICKY</small>
                     </div>
                     <button className="icon-btn movil-cerrar" onClick={() => setAbierto(false)}>
                         <X />
@@ -60,7 +60,7 @@ export default function Layout() {
                         <NavLink
                             key={e.to}
                             to={e.to}
-                            end={e.to === '/'}
+                            end={e.to === '/panel'}
                             onClick={() => setAbierto(false)}
                             className={({ isActive }) => `nav-link ${isActive ? 'activo' : ''}`}
                         >
@@ -147,7 +147,7 @@ export default function Layout() {
                     <Outlet />
                 </section>
                 <footer className="footer">
-                    © {new Date().getFullYear()} CV Informática · Sistema de Control de Inventario
+                    © {new Date().getFullYear()} TiendaManager · Gestión de Tiendita Vicky
                 </footer>
             </main>
         </div>

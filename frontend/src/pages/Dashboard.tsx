@@ -138,7 +138,7 @@ export default function Dashboard() {
         <div className="dashboard-page">
             <div className="dashboard-intro">
                 <div>
-                    <span className="dashboard-kicker">CV-INFORMATICA · CENTRO DE CONTROL</span>
+                    <span className="dashboard-kicker">TIENDAMANAGER · TIENDITA VICKY</span>
                     <h2>Resumen de tu negocio</h2>
                     <p>Consulta el estado del inventario y el rendimiento de tus ventas.</p>
                 </div>
